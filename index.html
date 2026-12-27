@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Teste ver na mesa</title>
+<meta name="claude:search" content="Teste de cardápio em realidade aumentada com três sobremesas fictícias em 3D e tamanho real. A pessoa escolhe o prato, gira com o dedo e, no site publicado, vê o prato sobre a própria mesa pela câmera. Visual claro com rosa e cereja. Também: cardápio 3D, AR menu.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1f0a12);--ink:light-dark(#3a0a1a,#ffeef2);--soft:light-dark(#76505c,#d9b0bc);--pink:light-dark(#ffd3dd,#4a1829);--cherry:light-dark(#b3123f,#ff9ab3);--on:light-dark(#fff,#3a0a1a);--line:light-dark(#f0d5dc,#552435)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,p{margin:0}button{font:inherit;color:inherit;cursor:pointer}:focus-visible{outline:3px solid var(--cherry);outline-offset:3px}
+main{display:grid;max-width:1080px;margin:auto}
+#stage{background:var(--pink);height:min(52dvh,460px)}
+model-viewer{width:100%;height:100%;background:transparent;--poster-color:transparent;--progress-bar-color:var(--cherry)}
+#info{padding:22px 20px 32px;display:grid;gap:14px;align-content:start}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:baseline}h1{font-size:32px;line-height:1.1;font-weight:800}#price{font-size:22px;font-weight:800;white-space:nowrap}
+#desc,.note{color:var(--soft)}.note{font-size:15px}
+#ar{min-height:60px;border:0;border-radius:16px;background:var(--cherry);color:var(--on);font-weight:800;font-size:19px;width:100%}#ar:disabled{opacity:.6;cursor:default}
+#list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}
+#list button{background:none;border:2px solid var(--line);border-radius:16px;padding:6px 6px 10px;font-size:15px;font-weight:600;line-height:1.2}#list [aria-pressed=true]{border-color:var(--cherry)}#list img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:var(--pink);border-radius:10px;margin-bottom:8px}
+@media(min-width:760px){main{grid-template-columns:1.15fr 1fr;min-height:100dvh}#stage{height:auto;min-height:460px}#info{align-content:center;padding:40px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<main>
+<div id="stage"><model-viewer id="mv" src="modelos/taca.glb" ios-src="modelos/taca.usdz" alt="Taça da casa em 3D" ar ar-modes="scene-viewer webxr quick-look" ar-scale="fixed" ar-placement="floor" camera-controls touch-action="pan-y" auto-rotate auto-rotate-delay="800" rotation-per-second="18deg" interaction-prompt="none" shadow-intensity="1" shadow-softness=".9" exposure="1.05" environment-image="neutral" camera-orbit="20deg 72deg 105%"><span slot="ar-button"></span></model-viewer></div>
+<div id="info"><div class="top"><h1 id="name">Taça da casa</h1><p id="price">R$ 26,00</p></div><p id="desc">Três bolas, calda de chocolate, castanha e cereja.</p>
+<button id="ar" disabled>Carregando o prato…</button><p class="note" id="note" role="status">Arraste o prato para girar.</p>
+<div id="list" role="group" aria-label="Escolha o prato"></div>
+<p class="note">Teste com pratos e preços fictícios, em tamanho real.</p></div>
+</main>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>
+<script>
+{
+const P=[['taca','Taça da casa','R$ 26,00','Três bolas, calda de chocolate, castanha e cereja.'],['acai','Açaí na tigela','R$ 24,00','Com granola, banana e morango.'],['copinho','Copinho duplo','R$ 12,00','Chocolate e pistache, com canudo de biscoito.']];
+const $=i=>document.getElementById(i),mv=$('mv'),ar=$('ar'),note=$('note'),framed=self!==top;
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)mv.removeAttribute('auto-rotate');
+const say=t=>note.textContent=t;
+$('list').innerHTML=P.map((p,i)=>`<button data-i="${i}" aria-pressed="${!i}"><img src="modelos/${p[0]}.png" alt="">${p[1]}</button>`).join('');
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=P[b.dataset.i];for(const x of $('list').children)x.setAttribute('aria-pressed',x===b);ar.disabled=true;ar.textContent='Carregando o prato…';mv.setAttribute('ios-src',`modelos/${p[0]}.usdz`);mv.setAttribute('src',`modelos/${p[0]}.glb`);mv.setAttribute('alt',p[1]+' em 3D');$('name').textContent=p[1];$('price').textContent=p[2];$('desc').textContent=p[3];scrollTo({top:0,behavior:'smooth'})};
+mv.addEventListener('load',()=>setTimeout(()=>{ar.hidden=false;ar.disabled=false;ar.textContent='Ver na mesa';
+ if(framed){ar.disabled=true;say('Nesta prévia dá para girar o prato. A câmera só abre no site publicado.')}
+ else if(!mv.canActivateAR){ar.hidden=true;say('Este aparelho não abre a câmera em 3D. Arraste o prato para girar.')}
+ else say('Aponte a câmera para a mesa e mova o celular devagar.')},300));
+mv.addEventListener('error',()=>{ar.textContent='Prato não carregou';say('Confira a internet e abra a página de novo.')});
+mv.addEventListener('ar-status',e=>{if(e.detail.status==='failed')say('Não deu para abrir a câmera. Tente de novo em um lugar mais claro.')});
+ar.onclick=()=>mv.activateAR();
+}
+</script></body></html>
