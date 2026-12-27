@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>Teste ver na mesa</title>
-<meta name="claude:search" content="Teste de cardápio em realidade aumentada com hambúrguer feito a partir de fotos reais, pizza e açaí em 3D e tamanho real. A pessoa escolhe o prato, gira com o dedo e, no site publicado, vê o prato sobre a própria mesa pela câmera. Visual claro com amarelo queijo e vermelho tomate. Também: cardápio 3D, AR menu.">
+<meta name="claude:search" content="Teste de cardápio em realidade aumentada com hambúrguer feito a partir de foto real, pizza e açaí em 3D e tamanho real. A pessoa escolhe o prato, gira com o dedo e, no site publicado, vê o prato sobre a própria mesa pela câmera. Visual claro com amarelo queijo e vermelho tomate. Também: cardápio 3D, AR menu.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
 <style>
@@ -22,42 +22,49 @@ model-viewer{width:100%;height:100%;background:transparent;--poster-color:transp
 #simple{min-height:44px;border:0;background:none;color:var(--cherry);font-weight:600;text-decoration:underline;padding:0}
 #stage{position:relative}body.cam{overflow:hidden}body.cam #stage{position:fixed;inset:0;height:100dvh;min-height:0;z-index:9;background:#000}
 #xrui{display:none}#xrui:xr-overlay{display:flex}#xrui.on{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:20px 16px 36px;background:transparent;touch-action:none}#xrui.on>div{display:grid;gap:12px;justify-items:center}#xrmsg{background:#000b;color:#fff;border-radius:14px;padding:10px 16px;text-align:center;font-weight:600}#xrgo{min-height:60px;width:min(100%,360px);border:0;border-radius:16px;background:#b8240f;color:#fff;font-weight:800;font-size:19px}#xrclose{align-self:flex-end;min-height:48px;padding:0 20px;border:0;border-radius:14px;background:#fff;color:#2e130a;font-weight:800}
-#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}model-viewer{position:relative}body.cam model-viewer{touch-action:none}
-#camui{position:absolute;inset:0;pointer-events:none;color:#fff;text-align:center;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:16px 16px 34px}#camui p{background:#000a;border-radius:14px;padding:8px 14px;font-size:16px}#closeCam{pointer-events:auto;align-self:flex-end;min-height:48px;padding:0 20px;border:0;border-radius:14px;background:#fff;color:#2e130a;font-weight:800}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#foto{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.visor{position:absolute;z-index:1;inset:0;width:100%;height:100%;cursor:grab}model-viewer{position:relative}body.cam model-viewer{touch-action:none}
+#camui{z-index:2;position:absolute;inset:0;pointer-events:none;color:#fff;text-align:center;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:16px 16px 34px}#camui p{background:#000a;border-radius:14px;padding:8px 14px;font-size:16px}#closeCam{pointer-events:auto;align-self:flex-end;min-height:48px;padding:0 20px;border:0;border-radius:14px;background:#fff;color:#2e130a;font-weight:800}
 @media(min-width:760px){main{grid-template-columns:1.15fr 1fr;min-height:100dvh}#stage{height:auto;min-height:460px}#info{align-content:center;padding:40px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <main>
-<div id="stage"><video id="cam" playsinline muted hidden></video><model-viewer id="mv" src="modelos/burger.glb?v=5" ios-src="modelos/burger.usdz?v=5" alt="Hambúrguer artesanal em 3D" ar ar-modes="quick-look" ar-scale="fixed" ar-placement="floor" camera-controls touch-action="pan-y" auto-rotate auto-rotate-delay="800" rotation-per-second="18deg" interaction-prompt="none" max-camera-orbit="auto 88deg auto" shadow-intensity="1" shadow-softness=".9" tone-mapping="none" exposure="1.08" environment-image="neutral" camera-orbit="20deg 66deg 105%"><span slot="ar-button"></span></model-viewer><div id="camui" hidden><button id="closeCam">Fechar</button><p>Aponte para a mesa. Use um dedo para girar, dois para aumentar.</p></div></div>
-<div id="info"><div class="top"><h1 id="name">Hambúrguer artesanal</h1><p id="price">R$ 34,00</p></div><p id="desc">Duas carnes, bacon, queijo, cebola e alface. Lanche de 12 x 15 cm, em prato de 20 cm.</p>
+<div id="stage"><img id="foto" alt="" src="modelos/burger.png?v=6"><video id="cam" playsinline muted hidden></video><model-viewer id="mv" hidden alt="Prato em 3D" ar ar-modes="quick-look" ar-scale="fixed" ar-placement="floor" camera-controls touch-action="pan-y" auto-rotate auto-rotate-delay="800" rotation-per-second="18deg" interaction-prompt="none" max-camera-orbit="auto 88deg auto" shadow-intensity="1" shadow-softness=".9" tone-mapping="none" exposure="1.08" environment-image="neutral" camera-orbit="20deg 66deg 105%"><span slot="ar-button"></span></model-viewer><div id="camui" hidden><button id="closeCam">Fechar</button><p>Aponte para a mesa. Use um dedo para girar, dois para aumentar.</p></div></div>
+<div id="info"><div class="top"><h1 id="name">Hambúrguer artesanal</h1><p id="price">R$ 34,00</p></div><p id="desc">Pão com gergelim, carne, ovo, queijo derretido e repolho roxo. Lanche de 12 cm, em bandeja de 20 cm.</p>
 <button id="ar" disabled>Carregando o prato…</button><button id="simple" hidden>O prato não apareceu? Abrir modo simples</button><p class="note" id="note" role="status">Arraste o prato para girar.</p>
 <div id="list" role="group" aria-label="Escolha o prato"></div>
 <p class="note">Teste com preços fictícios. Pratos em tamanho real.</p></div>
 </main>
 <div id="xrui"><button id="xrclose">Fechar</button><div><p id="xrmsg" role="status"></p><button id="xrgo" hidden>Colocar aqui</button></div></div>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","@sparkjsdev/spark":"https://cdn.jsdelivr.net/npm/@sparkjsdev/spark@2.4.0/dist/spark.module.min.js"}}</script>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>
 <script>
 {
-const P=[['burger','Hambúrguer artesanal','R$ 34,00','Duas carnes, bacon, queijo, cebola e alface. Lanche de 12 x 15 cm, em prato de 20 cm.'],['pizza','Pizza calabresa','R$ 62,00','Grande, com cebola e azeitona. 32 cm.'],['acai','Açaí na tigela','R$ 24,00','Com granola, banana e morango.']];
+const P=[['burger.spz','Hambúrguer artesanal','R$ 34,00','Pão com gergelim, carne, ovo, queijo derretido e repolho roxo. Lanche de 12 cm, em bandeja de 20 cm.'],['pizza.glb','Pizza calabresa','R$ 62,00','Grande, com cebola e azeitona. 32 cm.'],['acai.glb','Açaí na tigela','R$ 24,00','Com granola, banana e morango.']];
 const $=i=>document.getElementById(i),mv=$('mv'),ar=$('ar'),note=$('note'),framed=self!==top;
 if(matchMedia('(prefers-reduced-motion:reduce)').matches)mv.removeAttribute('auto-rotate');
 let orb='20deg 66deg 105%';const say=t=>note.textContent=t;
-$('list').innerHTML=P.map((p,i)=>`<button data-i="${i}" aria-pressed="${!i}"><img src="modelos/${p[0]}.png?v=5" alt="">${p[1]}</button>`).join('');
-$('list').onclick=e=>{const b=e.target.closest('button');if(!b||b.getAttribute('aria-pressed')==='true')return;const p=P[b.dataset.i];for(const x of $('list').children)x.setAttribute('aria-pressed',x===b);ar.disabled=true;ar.textContent='Carregando o prato…';mv.setAttribute('ios-src',`modelos/${p[0]}.usdz?v=5`);mv.setAttribute('src',`modelos/${p[0]}.glb?v=5`);mv.setAttribute('alt',p[1]+' em 3D');mv.setAttribute('camera-orbit',orb=p[0]==='pizza'?'20deg 42deg 100%':'20deg 66deg 105%');$('name').textContent=p[1];$('price').textContent=p[2];$('desc').textContent=p[3];scrollTo({top:0,behavior:'smooth'})};
+$('list').innerHTML=P.map((p,i)=>`<button data-i="${i}" aria-pressed="${!i}"><img src="modelos/${p[0].split('.')[0]}.png?v=6" alt="">${p[1]}</button>`).join('');
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b||b.getAttribute('aria-pressed')==='true')return;const p=P[b.dataset.i];for(const x of $('list').children)x.setAttribute('aria-pressed',x===b);ar.disabled=true;ar.textContent='Carregando o prato…';abrir(p);$('name').textContent=p[1];$('price').textContent=p[2];$('desc').textContent=p[3];scrollTo({top:0,behavior:'smooth'})};
+let atual='',ehSplat=false,vis=null,pedido=0;const urlDe=p=>`modelos/${p[0]}?v=6`;
+async function abrir(p){const n=++pedido;atual=urlDe(p);ehSplat=p[0].endsWith('.spz');$('foto').hidden=!ehSplat;mv.hidden=ehSplat;vis?.ligar(false);
+ if(!ehSplat){mv.setAttribute('ios-src',atual.replace('.glb','.usdz'));mv.setAttribute('alt',p[1]+' em 3D');mv.setAttribute('camera-orbit',orb=p[0]==='pizza.glb'?'20deg 42deg 100%':'20deg 66deg 105%');if(mv.getAttribute('src')===atual&&mv.loaded)pronto();else mv.setAttribute('src',atual);return}
+ try{const s=await import('./splat.js?v=6');vis??=await s.visor($('stage'));await vis.abrir(atual,p[1]);if(n!==pedido){vis.ligar(false);return}$('foto').hidden=true;pronto()}
+ catch(e){if(n===pedido){ar.textContent='Ver na mesa';say(framed?'Nesta prévia aparece só a imagem. Abra o site publicado para girar e ver na mesa.':'Este aparelho não conseguiu abrir o 3D deste prato.')}}}
 const cam=$('cam'),ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 let xr=false,stream=null,mesa=null,sessao=false;const known=(async()=>{try{xr=!!(await navigator.xr?.isSessionSupported('immersive-ar'))}catch(e){}})();
-mv.addEventListener('load',async()=>{await known;if(xr&&!framed)try{mesa=await import('./mesa.js?v=5');await mesa.carregar(mv.getAttribute('src'))}catch(e){mesa=null}ar.disabled=framed;ar.textContent='Ver na mesa';$('simple').hidden=framed||!(xr||ios);
- say(framed?'Nesta prévia dá para girar o prato. A câmera só abre no site publicado.':'Aponte a câmera para a mesa e mova o celular devagar.')});
+mv.addEventListener('load',()=>{if(!ehSplat)pronto()});
+async function pronto(){const n=pedido;await known;if(xr&&!framed)try{mesa=await import('./mesa.js?v=6');await mesa.carregar(atual)}catch(e){mesa=null}if(n!==pedido)return;ar.disabled=framed;ar.textContent='Ver na mesa';$('simple').hidden=framed||!(xr||ios);
+ say(framed?'Nesta prévia dá para girar o prato. A câmera só abre no site publicado.':'Aponte a câmera para a mesa e mova o celular devagar.')}
 mv.addEventListener('error',()=>{ar.textContent='Prato não carregou';say('Confira a internet e abra a página de novo.')});
 mv.addEventListener('ar-status',e=>{if(e.detail.status==='failed')openCam()});
 async function openCam(){if(stream)return;try{if(!navigator.mediaDevices?.getUserMedia)throw{name:'none'};stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})}
  catch(e){say(e.name==='NotAllowedError'?'A câmera está bloqueada. Toque no cadeado ao lado do endereço, permita a câmera e tente de novo.':e.name==='none'?'Este navegador não abre a câmera. Copie o endereço e abra no Chrome.':'Não achei a câmera neste aparelho ou ela está em uso por outro app.');return}
- cam.srcObject=stream;cam.hidden=false;cam.play().catch(()=>{});document.body.classList.add('cam');$('camui').hidden=false;mv.removeAttribute('auto-rotate');mv.setAttribute('touch-action','none');mv.setAttribute('camera-orbit','20deg 58deg 190%');mv.setAttribute('max-camera-orbit','auto 88deg 400%');history.pushState({cam:1},'')}
-function closeCam(){if(!stream)return;stream.getTracks().forEach(t=>t.stop());stream=null;cam.srcObject=null;cam.hidden=true;$('camui').hidden=true;document.body.classList.remove('cam');mv.setAttribute('touch-action','pan-y');mv.setAttribute('camera-orbit',orb);mv.setAttribute('max-camera-orbit','auto 88deg auto');mv.setAttribute('auto-rotate','')}
+ cam.srcObject=stream;cam.hidden=false;cam.play().catch(()=>{});document.body.classList.add('cam');vis?.camera(true);$('camui').hidden=false;mv.removeAttribute('auto-rotate');mv.setAttribute('touch-action','none');mv.setAttribute('camera-orbit','20deg 58deg 190%');mv.setAttribute('max-camera-orbit','auto 88deg 400%');history.pushState({cam:1},'')}
+function closeCam(){if(!stream)return;stream.getTracks().forEach(t=>t.stop());stream=null;cam.srcObject=null;cam.hidden=true;$('camui').hidden=true;document.body.classList.remove('cam');vis?.camera(false);mv.setAttribute('touch-action','pan-y');mv.setAttribute('camera-orbit',orb);mv.setAttribute('max-camera-orbit','auto 88deg auto');mv.setAttribute('auto-rotate','')}
 $('closeCam').onclick=()=>history.back();addEventListener('popstate',closeCam);
-$('simple').onclick=openCam;ar.onclick=async()=>{if(ios&&mv.canActivateAR)return mv.activateAR();if(!xr||!mesa)return openCam();if(sessao)return;sessao=true;const u=$('xrui');u.className='on';
- try{await mesa.abrir(mv.getAttribute('src'),{raiz:u,msg:$('xrmsg'),botao:$('xrgo')})}catch(e){say('Não consegui abrir a câmera neste modo. Toque em "Abrir modo simples".')}u.className='';sessao=false};
+$('simple').onclick=openCam;ar.onclick=async()=>{if(ios&&!ehSplat&&mv.canActivateAR)return mv.activateAR();if(!xr||!mesa)return openCam();if(sessao)return;sessao=true;const u=$('xrui');u.className='on';if(ehSplat)vis?.ligar(false);
+ try{await mesa.abrir(atual,{raiz:u,msg:$('xrmsg'),botao:$('xrgo')})}catch(e){say('Não consegui abrir a câmera neste modo. Toque em "Abrir modo simples".')}u.className='';sessao=false;if(ehSplat)vis?.ligar(true)};
 $('xrclose').onclick=()=>mesa?.fechar();
+abrir(P[0]);
 }
 </script></body></html>
