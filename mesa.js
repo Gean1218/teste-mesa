@@ -4,13 +4,13 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const LIMITE_CHAO = 0.85; // metros entre o celular e a superficie; acima disso deve ser o chao
 const loader = new GLTFLoader(), cache = {};
-const ehSplat = url => url.includes('.spz'); let faisca = null;
-export const carregar = url => cache[url] ??= ehSplat(url) ? import('./splat.js?v=6').then(async s => { const g = await s.montar(url); g.userData.Spark = s.SparkRenderer; return g; }) : loader.loadAsync(url).then(g => g.scene);
+const ehFoto = url => url.includes('.foto');
+export const carregar = url => cache[url] ??= ehFoto(url) ? import('./foto.js?v=7').then(f => f.montar(url)) : loader.loadAsync(url).then(g => g.scene);
 export const ehChao = queda => queda > LIMITE_CHAO;
 let r, cena, cam, base, prato, sombra, anel;
 function preparar() {
   if (r) return;
-  r = new T.WebGLRenderer({antialias: false, alpha: true});
+  r = new T.WebGLRenderer({antialias: true, alpha: true});
   r.toneMapping = T.NoToneMapping; r.xr.enabled = true; r.xr.setReferenceSpaceType('local');
   cena = new T.Scene(); cam = new T.PerspectiveCamera();
   cena.environment = new T.PMREMGenerator(r).fromScene(new RoomEnvironment(), .04).texture;
@@ -32,17 +32,17 @@ export async function abrir(url, ui) {
   const solta = () => girando = null;
   ui.raiz.addEventListener('pointerdown', toque); ui.raiz.addEventListener('pointermove', move); ui.raiz.addEventListener('pointerup', solta); ui.raiz.addEventListener('pointercancel', solta);
   const semToqueDuplo = e => e.preventDefault(); ui.raiz.addEventListener('beforexrselect', semToqueDuplo);
-  ui.botao.hidden = true; ui.botao.onclick = () => { fixo = !fixo; anel.visible = !fixo; alturas = []; estado(); diz(fixo ? 'Prato em tamanho real. Ande em volta ou arraste para girar.' : 'Aponte para o lugar onde quer o prato.'); };
+  ui.botao.hidden = true; ui.botao.onclick = () => { fixo = !fixo; anel.visible = !fixo; alturas = []; estado(); diz(fixo ? ehFoto(url) ? 'Tamanho real. Olhe de frente e depois de cima.' : 'Prato em tamanho real. Ande em volta ou arraste para girar.' : 'Aponte para o lugar onde quer o prato.'); };
   diz('Mova o celular devagar sobre a mesa.');
   const pronto = new Promise(ok => s.addEventListener('end', () => { fim = true; r.setAnimationLoop(null); fonte?.cancel?.(); base.visible = false; for (const [n, f] of [['pointerdown', toque], ['pointermove', move], ['pointerup', solta], ['pointercancel', solta], ['beforexrselect', semToqueDuplo]]) ui.raiz.removeEventListener(n, f); ok(); }));
   try {
     await r.xr.setSession(s);
     const olho = await s.requestReferenceSpace('viewer');
     fonte = await s.requestHitTestSource({space: olho, entityTypes: ['plane', 'point']}).catch(() => s.requestHitTestSource({space: olho}));
-    const molde = await carregar(url), splat = molde.userData.Spark, novo = splat ? molde : molde.clone(); if (splat && !faisca) cena.add(faisca = new splat({renderer: r})); if (prato) base.remove(prato); prato = novo; base.add(prato);
-    const cx = splat ? null : new T.Box3().setFromObject(prato).getSize(new T.Vector3()), d = splat ? novo.userData.largura : Math.max(cx.x, cx.z); sombra.scale.setScalar(d * 1.45); sombra.position.y = .001; anel.scale.setScalar(d * 1.12); anel.position.y = .002; anel.visible = true; base.scale.setScalar(1); 
+    const molde = await carregar(url), foto = ehFoto(url), novo = foto ? molde : molde.clone(); if (prato) base.remove(prato); prato = novo; base.add(prato);
+    const cx = foto ? null : new T.Box3().setFromObject(prato).getSize(new T.Vector3()), d = foto ? prato.userData.largura : Math.max(cx.x, cx.z); sombra.visible = !foto; sombra.scale.setScalar(d * 1.45); sombra.position.y = .001; anel.scale.setScalar(d * 1.12); anel.position.y = .002; anel.visible = true; base.scale.setScalar(1); 
   } catch (e) { if (!fim) await s.end().catch(() => {}); throw e; }
-  const m = new T.Matrix4(), q = new T.Quaternion(), e3 = new T.Vector3(), cima = new T.Vector3(), olhoPos = new T.Vector3();
+  const m = new T.Matrix4(), q = new T.Quaternion(), e3 = new T.Vector3(), cima = new T.Vector3(), olhoPos = new T.Vector3(), vistaDe = new T.Vector3();
   r.setAnimationLoop((t, quadro) => {
     if (!quadro || fim) return; inicio ||= t;
     if (!fixo && fonte) {
@@ -57,6 +57,8 @@ export async function abrir(url, ui) {
         diz(mesa ? 'Achei a mesa! Toque em Colocar aqui.' : 'Isso parece o chão. Chegue o celular a uns 40 cm da mesa.');
       } else if (t - inicio > 6000 && !base.visible) diz('Mesa muito lisa? Coloque um papel ou o cardápio sobre ela e aponte para ele.');
     }
+    const p0 = quadro.getViewerPose(r.xr.getReferenceSpace())?.transform.position;
+    if (p0 && base.visible && prato?.userData.olhar) { base.updateMatrixWorld(true); prato.userData.olhar(vistaDe.set(p0.x, p0.y, p0.z)); }
     r.render(cena, cam);
   });
   return pronto;
