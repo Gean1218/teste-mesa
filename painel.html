@@ -37,33 +37,34 @@ form,.caixa{display:grid;gap:14px;border:2px solid var(--line);border-radius:18p
 <script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
 <script type="module">
-import {URL_BANCO, CHAVE_PUBLICA, ligado, arquivo} from './nuvem.js?v=1';
+import {LOGIN, api, arquivo} from './nuvem.js?v=2';
 const $ = i => document.getElementById(i), esc = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), br = n => String(+n).replace('.', ',');
 const avisar = t => { $('aviso').textContent = t; $('aviso').hidden = !t; if (t) $('aviso').scrollIntoView({block: 'nearest'}); };
 const ESTADOS = {enviando: 'Envio não terminou', 'na fila': 'Na fila (começa em até 15 minutos)', conferindo: 'Conferindo o envio…', montando: 'Montando o 3D (costuma levar de 10 a 60 minutos)…', otimizando: 'Acertando tamanho e cor…', pronto: 'Pronto', falhou: 'Não deu certo'};
-const ERROS = [[/invalid login/i, 'E-mail ou senha incorretos.'], [/not confirmed/i, 'Confirme o e-mail primeiro: abra a mensagem que enviamos.'], [/already registered/i, 'Este e-mail já tem conta. Entre com ele.'], [/rate limit/i, 'Muitas tentativas. Espere um pouco.'], [/failed to fetch|network/i, 'Sem conexão com o banco. Confira a internet.'], [/row-level|permission denied/i, 'Você não tem acesso a isso.']];
+const ERROS = [[/invalid login/i, 'E-mail ou senha incorretos.'], [/not confirmed/i, 'Confirme o e-mail primeiro: abra a mensagem que enviamos.'], [/already registered/i, 'Este e-mail já tem conta. Entre com ele.'], [/rate limit/i, 'Muitas tentativas. Espere um pouco.'], [/failed to fetch|network|timed? ?out|load failed/i, 'Sem conexão com o servidor. Confira a internet.']];
 const humano = e => ERROS.find(([r]) => r.test(e.message))?.[1] ?? e.message, certo = ({data, error}) => { if (error) throw error; return data; };
 const PARTE = 40e6;
-if (!ligado) avisar('O painel ainda não está ligado ao banco de dados. Assim que ele for conectado, o envio de vídeo funciona aqui.');
-else {
-  const banco = supabase.createClient(URL_BANCO, CHAVE_PUBLICA); let casa = null, pratos = [], fixos = [], abertos = new Set(), apagar = null, timer = 0, enviando = false, ultimo = '';
+{
+  const login = supabase.createClient(...LOGIN).auth; let casa = null, pratos = [], fixos = [], abertos = new Set(), apagar = null, timer = 0, enviando = false, ultimo = '';
   const so = id => { for (const x of ['entrar', 'senhanova', 'casa', 'dentro']) $(x).hidden = x !== id; $('sair').hidden = id === 'entrar'; };
+  // todo pedido ao servidor passa por aqui, com o login de quem entrou
+  const pedir = async (metodo, caminho, dados) => { const {data: {session}} = await login.getSession(); if (!session) throw Error('Sua sessão acabou. Entre de novo.'); return api(metodo, caminho, dados, session.access_token); };
   const tentar = f => async e => { e?.preventDefault?.(); const b = e?.submitter ?? e?.currentTarget; if (b) b.disabled = true; avisar(''); try { await f(e); } catch (x) { avisar(humano(x)); } if (b) b.disabled = false; };
-  $('entrar').onsubmit = tentar(async e => { const f = new FormData(e.target); certo(await banco.auth.signInWithPassword({email: f.get('email'), password: f.get('senha')})); e.target.reset(); await abrir(); });
-  $('nova').onclick = tentar(async () => { const f = $('entrar'); if (!f.reportValidity()) return; const d = new FormData(f), r = certo(await banco.auth.signUp({email: d.get('email'), password: d.get('senha'), options: {emailRedirectTo: location.origin + location.pathname}})); if (r.session) await abrir(); else avisar('Conta criada. Abra o e-mail que enviamos e toque no link para confirmar.'); });
-  $('esqueci').onclick = tentar(async () => { const m = $('entrar').email; if (!m.reportValidity()) return; certo(await banco.auth.resetPasswordForEmail(m.value, {redirectTo: location.origin + location.pathname})); avisar('Se esse e-mail tiver conta, enviamos um link para trocar a senha.'); });
-  $('senhanova').onsubmit = tentar(async e => { certo(await banco.auth.updateUser({password: new FormData(e.target).get('senha')})); await abrir(); avisar('Senha trocada.'); });
-  $('sair').onclick = tentar(async () => { clearTimeout(timer); await banco.auth.signOut(); so('entrar'); });
-  $('casa').onsubmit = tentar(async e => { certo(await banco.rpc('criar_restaurante', {nome_r: new FormData(e.target).get('nome')})); await abrir(); });
-  banco.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') setTimeout(() => so('senhanova')); });
+  $('entrar').onsubmit = tentar(async e => { const f = new FormData(e.target); certo(await login.signInWithPassword({email: f.get('email'), password: f.get('senha')})); e.target.reset(); await abrir(); });
+  $('nova').onclick = tentar(async () => { const f = $('entrar'); if (!f.reportValidity()) return; const d = new FormData(f), r = certo(await login.signUp({email: d.get('email'), password: d.get('senha'), options: {emailRedirectTo: location.origin + location.pathname}})); if (r.session) await abrir(); else avisar('Conta criada. Abra o e-mail que enviamos e toque no link para confirmar.'); });
+  $('esqueci').onclick = tentar(async () => { const m = $('entrar').email; if (!m.reportValidity()) return; certo(await login.resetPasswordForEmail(m.value, {redirectTo: location.origin + location.pathname})); avisar('Se esse e-mail tiver conta, enviamos um link para trocar a senha.'); });
+  $('senhanova').onsubmit = tentar(async e => { certo(await login.updateUser({password: new FormData(e.target).get('senha')})); await abrir(); avisar('Senha trocada.'); });
+  $('sair').onclick = tentar(async () => { clearTimeout(timer); await login.signOut(); so('entrar'); });
+  $('casa').onsubmit = tentar(async e => { await pedir('POST', '/restaurantes', {nome: new FormData(e.target).get('nome')}); await abrir(); });
+  login.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') setTimeout(() => so('senhanova')); });
   async function abrir() {
-    const {data: {session}} = await banco.auth.getSession(); if (!session) return so('entrar');
-    const l = certo(await banco.from('restaurantes').select('*').order('criado')); if (!l.length) return so('casa'); casa = l[0]; so('dentro'); $('titulo').textContent = casa.nome; $('ver').href = './?r=' + casa.slug;
+    const {data: {session}} = await login.getSession(); if (!session) return so('entrar');
+    const l = await pedir('GET', '/restaurantes'); if (!l.length) return so('casa'); casa = l[0]; so('dentro'); $('titulo').textContent = casa.nome; $('ver').href = './?r=' + casa.slug;
     fixos = await fetch('dados/pratos.json').then(r => r.json()).catch(() => []); await carregar();
   }
   async function carregar() {
     clearTimeout(timer); if ($('dentro').hidden) return;
-    try { const [p, r] = await Promise.all([banco.from('pratos').select('*').eq('restaurante', casa.id).order('criado', {ascending: false}), banco.from('restaurantes').select('creditos').eq('id', casa.id).single()]); pratos = certo(p); casa.creditos = certo(r).creditos; mostrar(); } catch (e) { avisar(humano(e)); }
+    try { const r = await pedir('GET', `/restaurantes/${casa.id}/pratos`); pratos = r.pratos; casa.creditos = r.creditos; mostrar(); } catch (e) { avisar(humano(e)); }
     timer = setTimeout(carregar, pratos.some(p => p.refazer || !['pronto', 'falhou', 'enviando'].includes(p.estado)) ? 8000 : 60000);
   }
   const opcoes = () => { const s = $('form').substitui, v = s.value; s.innerHTML = '<option value="">Não, é um prato novo</option>' + pratos.filter(p => p.modelo).map(p => `<option value="${p.id}">Trocar: ${esc(p.nome)}</option>`).join('') + fixos.map(p => `<option value="${esc(p.id)}">Trocar: ${esc(p.nome)} (demonstração)</option>`).join(''); s.value = v; };
@@ -79,7 +80,7 @@ else {
     $('sub').textContent = casa.creditos ? `Você pode montar mais ${casa.creditos} ${casa.creditos === 1 ? 'prato' : 'pratos'}.` : 'Sem créditos para montar pratos. Peça a liberação ao administrador.'; $('vazio').hidden = pratos.length > 0; opcoes();
     const h = pratos.map(cartao).join(''); if (h !== ultimo && !$('pratos').contains(document.activeElement?.closest?.('form'))) { ultimo = h; $('pratos').innerHTML = h; }
   }
-  const mudar = async (id, c) => certo(await banco.from('pratos').update(c).eq('id', id).select('id').single());
+  const mudar = (id, c) => pedir('PATCH', '/pratos/' + id, c);
   const medida = v => { const n = Number(String(v).replace(',', '.')); if (!(n >= 3 && n <= 80)) throw Error('A largura precisa estar entre 3 e 80 cm.'); return Math.round(n * 10) / 10; };
   $('pratos').onclick = async e => {
     const b = e.target.closest('button[data-a]'); if (!b) return; const id = b.closest('.prato').dataset.id, p = pratos.find(x => x.id === id), a = b.dataset.a; avisar('');
@@ -88,20 +89,20 @@ else {
     if (a === 'apagar' && apagar !== id) { apagar = id; mostrar(); setTimeout(() => { if (apagar === id) { apagar = null; mostrar(); } }, 4000); return; }
     b.disabled = true; ultimo = '';
     try {
-      if (a === 'apagar') { certo(await banco.from('pratos').delete().eq('id', id)); apagar = null; }
-      else if (a === 'publicar' || a === 'tirar') { certo(await banco.rpc('publicar_prato', {p: id, no_ar: a === 'publicar'})); avisar(a === 'publicar' ? 'No ar. Abra o cardápio para conferir.' : 'Saiu do cardápio.'); }
-      else if (a === 'denovo') certo(await banco.rpc('enviar_prato', {p: id, n_partes: p.partes, foto: p.tem_foto, modo_envio: p.modo}));
+      if (a === 'apagar') { await pedir('DELETE', '/pratos/' + id); apagar = null; }
+      else if (a === 'publicar' || a === 'tirar') { await pedir('POST', `/pratos/${id}/publicar`, {no_ar: a === 'publicar'}); avisar(a === 'publicar' ? 'No ar. Abra o cardápio para conferir.' : 'Saiu do cardápio.'); }
+      else if (a === 'denovo') await pedir('POST', `/pratos/${id}/enviar`, {partes: p.partes, foto: p.tem_foto, modo: p.modo});
       else if (a === 'girar') await mudar(id, {giros: [...p.giros, [b.dataset.e, +b.dataset.g]].slice(-12)});
       else if (a === 'espelhar') await mudar(id, {espelhar: p.espelhar ? null : 'z+'});
       else if (a === 'desfazer') await mudar(id, {giros: [], espelhar: null});
     } catch (x) { avisar(humano(x)); } carregar();
   };
   $('pratos').onsubmit = async e => { e.preventDefault(); const id = e.target.closest('.prato').dataset.id, f = new FormData(e.target); document.activeElement?.blur(); try { await mudar(id, {nome: f.get('nome').trim(), preco: f.get('preco').trim(), descricao: f.get('descricao').trim(), largura: medida(f.get('largura')), forca: +f.get('forca'), brilho: f.get('brilho') ? +f.get('brilho') : null}); avisar('Salvo.'); } catch (x) { avisar(humano(x)); } ultimo = ''; carregar(); };
-  // um pedaço por vez, com nova tentativa se a internet cair
-  async function mandar(caminho, corpo, tipo, anda) {
-    for (let t = 0; ; t++) { const {data: {session}} = await banco.auth.getSession(); if (!session) throw Error('Sua sessão acabou. Entre de novo.');
-      try { return await new Promise((ok, nao) => { const x = new XMLHttpRequest(); x.open('POST', `${URL_BANCO}/storage/v1/object/videos/${caminho}`); x.setRequestHeader('apikey', CHAVE_PUBLICA); x.setRequestHeader('Authorization', 'Bearer ' + session.access_token); x.setRequestHeader('x-upsert', 'true'); x.setRequestHeader('Content-Type', tipo || 'application/octet-stream'); x.upload.onprogress = e => anda?.(e.loaded); x.onload = () => { if (x.status < 300) return ok(); let m = ''; try { m = JSON.parse(x.responseText).message; } catch {} nao(Object.assign(Error(m || 'O envio foi recusado (' + x.status + ').'), {fim: x.status < 500})); }; x.onerror = () => nao(Error('A conexão caiu no meio do envio. Tente de novo.')); x.send(corpo); }); }
-      catch (e) { if (e.fim || t >= 3) throw e; $('msg').textContent = 'A internet falhou. Tentando de novo…'; await new Promise(r => setTimeout(r, 2000 * (t + 1))); } }
+  // um pedaço por vez, com nova tentativa se a internet cair. A API dá um link que só serve para aquele arquivo
+  async function mandar(id, nome, corpo, tipo, anda) {
+    for (let t = 0; ; t++) {
+      try { const {url} = await pedir('POST', `/pratos/${id}/arquivo`, {nome}); return await new Promise((ok, nao) => { const x = new XMLHttpRequest(); x.open('PUT', url); x.setRequestHeader('Content-Type', tipo || 'application/octet-stream'); x.upload.onprogress = e => anda?.(e.loaded); x.onload = () => { if (x.status < 300) return ok(); let m = ''; try { m = JSON.parse(x.responseText).message; } catch {} nao(Object.assign(Error(m || 'O envio foi recusado (' + x.status + ').'), {fim: x.status < 500})); }; x.onerror = () => nao(Error('A conexão caiu no meio do envio. Tente de novo.')); x.send(corpo); }); }
+      catch (e) { if (e.fim || (e.status && e.status < 500 && e.status !== 429) || t >= 3) throw e; $('msg').textContent = 'A internet falhou. Tentando de novo…'; await new Promise(r => setTimeout(r, 2000 * (t + 1))); } }
   }
   const segundos = v => new Promise(ok => { const e = document.createElement('video'), u = URL.createObjectURL(v), fim = s => { URL.revokeObjectURL(u); ok(s); }; e.preload = 'metadata'; e.onloadedmetadata = () => fim(e.duration); e.onerror = () => fim(null); setTimeout(() => fim(null), 6000); e.src = u; });
   let tela = null, modo = 'video', fotos = [];
@@ -121,13 +122,13 @@ else {
       const largura = medida(d.get('largura')), lf = modo === 'fotos'; if (!casa.creditos) throw Error('Sem créditos para montar pratos. Peça a liberação ao administrador.'); if (lf) { if (fotos.length < 20) throw Error(`Escolha pelo menos 20 fotos. Faltam ${20 - fotos.length}.`); if (fotos.length > 150) throw Error('São no máximo 150 fotos.'); } else if (!v?.size) throw Error('Escolha o vídeo do prato.');
       if (!lf && v.size > PARTE * 12) throw Error('O vídeo passa de 480 MB. Grave em 1080p, com até 90 segundos.');
       const s = lf ? null : await segundos(v); if (s && s < 10) throw Error('O vídeo tem menos de 10 segundos. Dê pelo menos uma volta inteira no prato.'); if (s > 185) throw Error('O vídeo passa de 3 minutos. Grave de 30 a 90 segundos.');
-      id = crypto.randomUUID(); certo(await banco.from('pratos').insert({id, restaurante: casa.id, nome: d.get('nome').trim(), preco: d.get('preco').trim(), descricao: d.get('descricao').trim(), largura, substitui: d.get('substitui') || null}));
-      enviando = id; try { tela = await navigator.wakeLock?.request('screen'); } catch {} $('barra').hidden = false; const n = lf ? fotos.length : Math.ceil(v.size / PARTE), base = `${casa.id}/${id}`;
-      if (lf) { let i = 0, prontas = 0; const um = async () => { while (i < n) { const k = i++; await mandar(`${base}/foto-${String(k).padStart(3, '0')}.jpg`, await jpg(fotos[k], k), 'image/jpeg'); $('barra').value = ++prontas / n; $('msg').textContent = `Enviando as fotos: ${prontas} de ${n}. Não feche esta página.`; } }; await Promise.all([um(), um(), um()]); }
-      else for (let i = 0; i < n; i++) await mandar(`${base}/video-${String(i).padStart(2, '0')}`, v.slice(i * PARTE, (i + 1) * PARTE), 'application/octet-stream', b => { const q = Math.min(1, (i * PARTE + b) / v.size); $('barra').value = q; $('msg').textContent = `Enviando o vídeo: ${Math.round(q * 100)}%. Não feche esta página.`; });
-      const extra = !lf && foto?.size > 0; if (extra) await mandar(`${base}/foto`, foto, foto.type); certo(await banco.rpc('enviar_prato', {p: id, n_partes: n, foto: extra, modo_envio: modo}));
+      ({id} = await pedir('POST', `/restaurantes/${casa.id}/pratos`, {nome: d.get('nome').trim(), preco: d.get('preco').trim(), descricao: d.get('descricao').trim(), largura, substitui: d.get('substitui') || null}));
+      enviando = id; try { tela = await navigator.wakeLock?.request('screen'); } catch {} $('barra').hidden = false; const n = lf ? fotos.length : Math.ceil(v.size / PARTE);
+      if (lf) { let i = 0, prontas = 0; const um = async () => { while (i < n) { const k = i++; await mandar(id, `foto-${String(k).padStart(3, '0')}.jpg`, await jpg(fotos[k], k), 'image/jpeg'); $('barra').value = ++prontas / n; $('msg').textContent = `Enviando as fotos: ${prontas} de ${n}. Não feche esta página.`; } }; await Promise.all([um(), um(), um()]); }
+      else for (let i = 0; i < n; i++) await mandar(id, `video-${String(i).padStart(2, '0')}`, v.slice(i * PARTE, (i + 1) * PARTE), 'application/octet-stream', b => { const q = Math.min(1, (i * PARTE + b) / v.size); $('barra').value = q; $('msg').textContent = `Enviando o vídeo: ${Math.round(q * 100)}%. Não feche esta página.`; });
+      const extra = !lf && foto?.size > 0; if (extra) await mandar(id, 'foto', foto, foto.type); await pedir('POST', `/pratos/${id}/enviar`, {partes: n, foto: extra, modo});
       $('msg').textContent = 'Recebido. Pode fechar esta página: a montagem continua sozinha.'; f.reset(); fotos = []; contar(); $('t-form').textContent = 'Novo prato';
-    } catch (x) { $('msg').textContent = humano(x); if (id) await banco.from('pratos').delete().eq('id', id).eq('estado', 'enviando'); }
+    } catch (x) { $('msg').textContent = humano(x); if (id) await pedir('DELETE', `/pratos/${id}?so=envio`).catch(() => {}); }
     enviando = false; tela?.release?.(); tela = null; $('barra').hidden = true; $('enviar').disabled = false; ultimo = ''; carregar();
   };
   addEventListener('beforeunload', e => { if (enviando) e.preventDefault(); });

@@ -1,10 +1,11 @@
 name: Montar pratos em 3D
 on:
   schedule:
-    - cron: '3-59/10 * * * *' # olha a cada 10 minutos se chegou video novo
+    - cron: '3-59/10 * * * *' # olha a cada 10 minutos se chegou prato novo
   workflow_dispatch:
 permissions:
   contents: read
+  id-token: write # cracha temporario do GitHub: e com ele que a API reconhece este robo. Nao da acesso a escrever em nada
 concurrency:
   group: montar
   cancel-in-progress: false
@@ -13,17 +14,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 340
     env:
-      SUPABASE_URL: https://rmaoucceuurxpnwznlpr.supabase.co
-      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-      KIRI_API_KEY: ${{ secrets.KIRI_API_KEY }}
+      API_URL: https://rmaoucceuurxpnwznlpr.supabase.co/functions/v1/api
     steps:
       - name: Tem algo para fazer?
         id: ver
         run: |
-          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SECRET_KEY" ]; then echo "Banco ainda nao configurado."; exit 0; fi
-          n=$(curl -sf "$SUPABASE_URL/rest/v1/pratos?select=id&or=(estado.in.(%22na%20fila%22,conferindo,montando,otimizando),refazer.is.true)&limit=1" -H "apikey: $SUPABASE_SECRET_KEY" | grep -c '"id"' || true)
-          l=$(curl -sf "$SUPABASE_URL/rest/v1/lixo?select=prato&limit=1" -H "apikey: $SUPABASE_SECRET_KEY" | grep -c '"prato"' || true)
-          if [ "$n" != "0" ] || [ "$l" != "0" ]; then echo "sim=1" >> "$GITHUB_OUTPUT"; else echo "Nada na fila."; fi
+          t=$(curl -sSf --retry 3 "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=cardapio-3d" -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" | jq -r .value); echo "::add-mask::$t"
+          n=$(curl -sSf --retry 3 "$API_URL/montador/fila" -H "Authorization: Bearer $t" | jq '(.pratos | length) + .lixo')
+          if [ "$n" != "0" ]; then echo "sim=1" >> "$GITHUB_OUTPUT"; echo "Tem trabalho."; else echo "API respondeu. Nada na fila."; fi
       - if: steps.ver.outputs.sim
         uses: actions/checkout@v4
       - if: steps.ver.outputs.sim
@@ -35,4 +33,6 @@ jobs:
       - if: steps.ver.outputs.sim
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && cd servidor && npm ci --no-audit --no-fund
       - if: steps.ver.outputs.sim
+        env:
+          KIRI_API_KEY: ${{ secrets.KIRI_API_KEY }}
         run: node servidor/nuvem.mjs

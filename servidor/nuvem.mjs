@@ -1,24 +1,20 @@
-// Montagem na nuvem: pega os videos enviados pelo painel.html, manda para o KIRI, prepara o 3D e devolve ao banco.
-// Roda no GitHub Actions (.github/workflows/montar.yml). Precisa de SUPABASE_URL, SUPABASE_SECRET_KEY e KIRI_API_KEY.
+// Montagem na nuvem: pega os videos enviados pelo painel.html, manda para o KIRI, prepara o 3D e devolve pela API.
+// Roda no GitHub Actions (.github/workflows/montar.yml). Nao tem a chave do banco: fala so com a API (api.mjs). Precisa de KIRI_API_KEY.
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createClient } from '@supabase/supabase-js';
 import sharp from 'sharp';
 import { preparar } from './modelo.mjs';
+import { ligada, pedir, baixar, subir, tirar } from './api.mjs';
 import * as video from './video.mjs';
 import * as kiri from './motores/kiri.mjs';
 import * as simulado from './motores/simulado.mjs';
 
-const { SUPABASE_URL, SUPABASE_SECRET_KEY, MOTOR } = process.env;
-if (!SUPABASE_URL || !SUPABASE_SECRET_KEY) { console.log('Banco ainda nao configurado: falta SUPABASE_SECRET_KEY nos segredos do GitHub.'); process.exit(0); }
+const { MOTOR } = process.env;
+if (!ligada) { console.log('Este programa roda dentro do GitHub Actions (montar.yml).'); process.exit(0); }
 const motor = MOTOR === 'simulado' ? simulado : kiri, OCIOSO = Number(process.env.OCIOSO_MS ?? 240000), PASSO = Number(process.env.PASSO_MS ?? 15000), FIM = Date.now() + Number(process.env.MAX_MS ?? 5 * 3600e3), PRAZO = 4 * 3600e3;
-const banco = createClient(SUPABASE_URL, SUPABASE_SECRET_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-const certo = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
-const mudar = async (p, campos) => { Object.assign(p, campos); certo(await banco.from('pratos').update(campos).eq('id', p.id)); };
-const baixar = async (balde, arq) => Buffer.from(await certo(await banco.storage.from(balde).download(arq)).arrayBuffer());
-const subir = async (balde, arq, corpo, tipo, cache = '3600') => certo(await banco.storage.from(balde).upload(arq, corpo, { contentType: tipo, upsert: true, cacheControl: cache }));
-const tirar = async (balde, arqs) => { if (arqs.length) await banco.storage.from(balde).remove(arqs); };
+const mudar = async (p, campos) => { Object.assign(p, campos); await pedir('PATCH', '/pratos/' + p.id, campos); };
+const falhar = (p, erro) => pedir('POST', `/pratos/${p.id}/falhar`, { erro: erro.slice(0, 300) }); // a API devolve o credito se nada foi gasto no KIRI
 const pasta = p => `${p.restaurante}/${p.id}`, partes = p => Array.from({ length: p.partes }, (_, i) => p.modo === 'fotos' ? `${pasta(p)}/foto-${String(i).padStart(3, '0')}.jpg` : `${pasta(p)}/video-${String(i).padStart(2, '0')}`);
 class Recusado extends Error {} // problema do video, antes de gastar no KIRI
 
@@ -38,8 +34,7 @@ async function novo(p) {
     await video.ajustar(original, pronto, m, motor.LIMITES);
     const tarefa = await motor.enviar(pronto); await mudar(p, { estado: 'montando', tarefa, enviado: new Date().toISOString() });
   } catch (e) {
-    if (!p.tarefa) certo(await banco.rpc('devolver_credito', { r: p.restaurante }));
-    await mudar(p, { estado: 'falhou', erro: e instanceof Recusado || /KIRI/.test(e.message) ? e.message : 'Algo deu errado na montagem. Tente de novo.' }); console.error(p.id, e);
+    console.error(p.id, e); await falhar(p, e instanceof Recusado || /KIRI/.test(e.message) ? e.message : 'Algo deu errado na montagem. Tente de novo.');
   } finally { await fsp.rm(tmp, { recursive: true, force: true }); }
 }
 
@@ -77,22 +72,15 @@ async function gerar(p) {
   await tirar('modelos', velhos);
 }
 
-async function limpar() {
-  for (const l of certo(await banco.from('lixo').select('*').limit(20))) {
-    for (const balde of ['videos', 'brutos', 'modelos']) { const dir = `${l.restaurante}/${l.prato}`, itens = certo(await banco.storage.from(balde).list(dir, { limit: 1000 })); await tirar(balde, (itens ?? []).map(x => `${dir}/${x.name}`)); }
-    certo(await banco.from('lixo').delete().eq('prato', l.prato));
-  }
-}
-
 let parado = Date.now(); console.log(motor.simulado ? 'Motor: simulacao' : 'Motor: KIRI Engine');
 for (;;) {
-  let fez = false; const lista = certo(await banco.from('pratos').select('*').or('estado.in.("na fila",conferindo,montando,otimizando),refazer.is.true').order('criado').limit(20));
+  let fez = false; const { pratos: lista, lixo } = await pedir('GET', '/fila');
   for (const p of lista) {
     if (p.estado === 'na fila' || p.estado === 'conferindo') { await novo(p); fez = true; }
     else if (p.estado === 'montando' || p.estado === 'otimizando') fez = await acompanhar(p) || fez;
-    else if (p.refazer) { await mudar(p, { refazer: false }); try { await gerar(certo(await banco.from('pratos').select('*').eq('id', p.id).single())); } catch (e) { console.error(p.id, e); await mudar(p, { erro: 'Não consegui aplicar o ajuste. O prato que estava pronto continua valendo.' }); } fez = true; }
+    else if (p.refazer) { const agora = await pedir('PATCH', '/pratos/' + p.id, { refazer: false }); if (!agora) continue; try { await gerar(agora); } catch (e) { console.error(p.id, e); await mudar(p, { erro: 'Não consegui aplicar o ajuste. O prato que estava pronto continua valendo.' }); } fez = true; }
   }
-  await limpar(); if (fez) parado = Date.now();
+  if (lixo) await pedir('POST', '/limpar'); if (fez) parado = Date.now();
   if (Date.now() > FIM || Date.now() - parado > (lista.some(p => p.estado === 'montando') ? OCIOSO * 10 : OCIOSO)) break;
   await new Promise(r => setTimeout(r, PASSO));
 }

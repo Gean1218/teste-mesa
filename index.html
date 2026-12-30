@@ -51,7 +51,7 @@ const onde=x=>/^https?:/.test(x)?x:'modelos/'+x;
 const lista=()=>$('list').innerHTML=P.map((p,i)=>`<button data-i="${i}" aria-pressed="${i===P.indexOf(escolhido)}"><img src="${esc(onde(p.capa))}?v=${p.v||7}" alt="">${esc(p.nome)}</button>`).join('');
 let escolhido=P[0];lista();
 // Pratos do banco (nuvem.js). ?r=slug mostra outro restaurante; ?prova=codigo abre um prato antes de publicar
-async function daNuvem(){const N=await import('./nuvem.js?v=1').catch(()=>null);if(!N?.ligado)return;const q=new URLSearchParams(location.search),r=q.get('r'),t=q.get('prova');
+async function daNuvem(){const N=await import('./nuvem.js?v=2').catch(()=>null);if(!N)return;const q=new URLSearchParams(location.search),r=q.get('r'),t=q.get('prova');
  const vira=x=>({id:x.id,arq:N.arquivo(ios&&x.iphone?x.iphone:x.modelo),v:x.versao,luz:x.luz||'',nome:x.nome,preco:x.preco,desc:[x.descricao,`${String(+x.largura).replace('.',',')} cm de largura.`].filter(Boolean).join(' '),capa:x.capa?N.arquivo(x.capa):'acai.png'});
  try{const slug=r||N.RESTAURANTE,d=slug?await N.cardapio(slug):[];if(r&&d.length)P.length=0;
   for(const x of [...d].reverse()){const i=x.substitui?P.findIndex(p=>p.id===x.substitui):-1;if(i<0)P.push(vira(x));else P[i]=vira(x)}
