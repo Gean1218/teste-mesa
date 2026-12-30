@@ -1,8 +1,8 @@
 // Modo simples: para celular sem AR completa. O giroscopio segura o prato no lugar quando a pessoa vira o celular
-// e o tamanho sai da distancia ate a mesa (45 cm, ajustavel com dois dedos) e do angulo da camera.
+// e o tamanho sai da distancia ate a mesa (38 cm, fixa) e do angulo da camera.
 import * as T from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {carregar, molduraCartao} from './mesa.js?v=12';
+import {carregar} from './mesa.js?v=13';
 import {ambiente} from './ambiente.js?v=1';
 const ALTURA = .38, ANGULO = 63 * Math.PI / 180; // celular acima da mesa (m); abertura do lado maior da camera traseira
 const ambientes = {};
@@ -20,7 +20,7 @@ function preparar() {
   base = new T.Group(); cena.add(base);
 }
 // Devolve {fechar} ou null se o aparelho nao tem giroscopio
-export async function abrir(url, {caixa, video, diz, luz, botaoCartao}) {
+export async function abrir(url, {caixa, video, diz, luz}) {
   let leitura = null; const sensor = e => { if (e.beta !== null) leitura = e; }; addEventListener('deviceorientation', sensor);
   const espera = new Promise(ok => { const t0 = performance.now(), v = () => leitura || performance.now() - t0 > 1500 ? ok() : setTimeout(v, 50); v(); });
   let molde; try { [molde] = await Promise.all([carregar(url), espera]); } catch (e) { removeEventListener('deviceorientation', sensor); throw e; }
@@ -30,14 +30,11 @@ export async function abrir(url, {caixa, video, diz, luz, botaoCartao}) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 18, 64, 64, 64);
   g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(.55, 'rgba(0,0,0,.28)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
   const sombra = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({map: new T.CanvasTexture(c), transparent: true, depthWrite: false})); sombra.scale.setScalar(Math.max(t.x, t.z) * 1.3);
-  const cartao = molduraCartao(), larg = Math.max(t.x, t.z); cartao.position.set(larg / 2 + .06, .003, .02); base.add(sombra, prato, cartao);
-  const conta = () => diz(cartao.visible ? 'Ponha um cartão de banco na moldura e abra ou feche dois dedos até encaixar.' : `Modo simples: fique parado. ${Math.round(larg * 100)} cm de largura, celular a ${Math.round(altura * lugar.length() * 100)} cm.`);
-  if (botaoCartao) botaoCartao.onclick = () => { cartao.visible = !cartao.visible; botaoCartao.setAttribute('aria-pressed', cartao.visible); conta(); };
+  base.add(sombra, prato); const larg = Math.max(t.x, t.z), conta = () => diz(`Modo simples: fique parado. ${Math.round(larg * 100)} cm de largura.`);
   const el = r.domElement, q = new T.Quaternion(), qAntes = new T.Quaternion(), raio = new T.Vector3(); caixa.append(el);
-  let vivo = true, fixo = false, altura = ALTURA, parado = 0, antes = 0, primeiro = true; const lugar = new T.Vector3(), dedos = new Map(); let d0 = 0;
-  const longe = () => { const [a, b] = [...dedos.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
-  const desce = e => { dedos.set(e.pointerId, [e.clientX, e.clientY]); if (dedos.size === 2) d0 = longe() * altura; };
-  const move = e => { const d = dedos.get(e.pointerId); if (!d) return; const dx = e.clientX - d[0]; dedos.set(e.pointerId, [e.clientX, e.clientY]); if (dedos.size === 2) { altura = lim(d0 / longe(), .15, .9); conta(); } else base.rotation.y += dx * .01; };
+  let vivo = true, fixo = false, altura = ALTURA, parado = 0, antes = 0, primeiro = true; const lugar = new T.Vector3(), dedos = new Map();
+  const desce = e => { dedos.set(e.pointerId, [e.clientX, e.clientY]); };
+  const move = e => { const d = dedos.get(e.pointerId); if (!d) return; const dx = e.clientX - d[0]; dedos.set(e.pointerId, [e.clientX, e.clientY]); if (dedos.size === 1) base.rotation.y += dx * .01; };
   const sobe = e => dedos.delete(e.pointerId);
   const ouvir = [['pointerdown', desce], ['pointermove', move], ['pointerup', sobe], ['pointercancel', sobe]]; for (const [n, f] of ouvir) el.addEventListener(n, f);
   diz('Aponte para a mesa.');
