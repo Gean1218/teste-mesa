@@ -7,19 +7,20 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
+import sharp from 'sharp';
 import { preparar } from './modelo.mjs';
 import * as video from './video.mjs';
 import * as kiri from './motores/kiri.mjs';
 import * as simulado from './motores/simulado.mjs';
 
 const RAIZ = path.resolve(import.meta.dirname, '..');
-const DADOS = path.join(RAIZ, 'dados'), VIDEOS = path.join(DADOS, 'videos'), BRUTOS = path.join(DADOS, 'brutos');
+const DADOS = path.join(RAIZ, 'dados'), VIDEOS = path.join(DADOS, 'videos'), BRUTOS = path.join(DADOS, 'brutos'), FOTOS = path.join(DADOS, 'fotos');
 const PUBLICO = path.join(RAIZ, 'modelos', 'enviados'), CATALOGO = path.join(DADOS, 'pratos.json');
 const PORTA = Number(process.env.PORTA ?? 8790), HOST = process.env.HOST ?? '127.0.0.1';
-const MAX_VIDEO = 1024 ** 3, ESPERA = Number(process.env.ESPERA_MS ?? 20000), PRAZO = 4 * 3600 * 1000;
+const MAX_FOTO = 25 * 1024 ** 2, MAX_VIDEO = 1024 ** 3, ESPERA = Number(process.env.ESPERA_MS ?? 20000), PRAZO = 4 * 3600 * 1000;
 const motor = process.env.MOTOR === 'simulado' || (!process.env.MOTOR && !kiri.chave()) ? simulado : kiri;
 
-for (const d of [VIDEOS, BRUTOS, PUBLICO]) fs.mkdirSync(d, { recursive: true });
+for (const d of [VIDEOS, BRUTOS, FOTOS, PUBLICO]) fs.mkdirSync(d, { recursive: true });
 
 // ---------- catálogo ----------
 let pratos = [];
@@ -82,19 +83,33 @@ async function acompanhar(p) {
   await gerar(p);
 }
 
+// Referência de cor: sempre o próprio prato. Vale a foto que o restaurante enviou; sem foto, quadros do vídeo que ele enviou
+async function referencia(p) {
+  if (p.simulado) return null;
+  const foto = await fsp.readFile(path.join(FOTOS, p.id + '.jpg')).catch(() => null); if (foto) return { origem: 'foto', imagens: [foto] };
+  const v = path.join(VIDEOS, p.id + '.original');
+  try { if (!fs.existsSync(v) || !await video.temFfmpeg()) return null; const imagens = await video.quadros(v, (await video.medir(v)).segundos); return imagens.length ? { origem: 'video', imagens } : null; } catch (e) { console.error(p.id, 'referência de cor:', e.message); return null; }
+}
+
 // Refaz o GLB público a partir do bruto, com o giro e o tamanho atuais
 async function gerar(p) {
   await mudar(p, { estado: 'otimizando' });
-  const bruto = await fsp.readFile(path.join(BRUTOS, p.id + '.glb'));
-  const r = await preparar(bruto, { largura: p.largura / 100, giros: p.giros, semLuz: p.luz !== 'visor', espelhar: p.espelhar || null });
+  const bruto = await fsp.readFile(path.join(BRUTOS, p.id + '.glb')), ref = await referencia(p);
+  const r = await preparar(bruto, { largura: p.largura / 100, giros: p.giros, semLuz: p.luz !== 'visor', espelhar: p.espelhar || null, visual: ref ? { imagens: ref.imagens, forca: p.visual?.forca ?? 1, brilho: p.visual?.brilho ?? null } : null });
+  const parada = path.join(PUBLICO, p.id + '-iphone.glb');
+  if (r.iphone) await fsp.writeFile(parada, r.iphone); else await fsp.rm(parada, { force: true });
   await fsp.writeFile(path.join(PUBLICO, p.id + '.glb'), r.glb);
+  Object.assign(p, r.analise ? { luzAmbiente: 'estudio', iphone: true, cor: { ...r.analise, origem: ref.origem } } : { luzAmbiente: undefined, iphone: undefined, cor: undefined });
   await mudar(p, { estado: 'pronto', modelo: `modelos/enviados/${p.id}.glb`, versao: (p.versao ?? 0) + 1, altura: Math.round(r.medidas.altura * 1000) / 10, bytes: r.glb.length, triangulos: r.triangulos.depois });
 }
 
+// Se der erro no acabamento, o prato que já estava no ar continua valendo
+async function gerarSeguro(p) { try { await gerar(p); } catch (e) { await mudar(p, { estado: 'pronto' }); throw e; } }
+
 // ---------- HTTP ----------
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.glb': 'model/gltf-binary', '.usdz': 'model/vnd.usdz+zip', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.md': 'text/plain; charset=utf-8' };
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.glb': 'model/gltf-binary', '.usdz': 'model/vnd.usdz+zip', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.hdr': 'image/vnd.radiance', '.spz': 'application/octet-stream', '.onnx': 'application/octet-stream', '.md': 'text/plain; charset=utf-8' };
 // Só isso é público: nada de vídeos, modelos brutos ou código do servidor
-const PERMITIDO = /^\/(?:index\.html|enviar\.html|[\w-]+\.js|modelos\/(?:enviados\/)?[\w.-]+\.(?:glb|usdz|png|jpg|webp)|dados\/pratos\.json)$/;
+const PERMITIDO = /^\/(?:(?:index|enviar|cores|laboratorio)\.html|[\w-]+\.js|modelos\/ia\/u2netp\.onnx|modelos\/(?:(?:enviados|ambientes|laboratorio)\/)?[\w.-]+\.(?:glb|usdz|png|jpg|webp|hdr|spz)|dados\/pratos\.json)$/;
 
 function responder(res, status, corpo) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -153,7 +168,7 @@ async function api(req, res, url) {
 
   if (partes.length === 3 && req.method === 'DELETE') {
     pratos = pratos.filter(x => x !== p); await salvar();
-    for (const f of [path.join(VIDEOS, p.id + '.original'), path.join(VIDEOS, p.id + '.mp4'), path.join(BRUTOS, p.id + '.glb'), path.join(PUBLICO, p.id + '.glb'), path.join(PUBLICO, p.id + '.jpg')]) await fsp.rm(f, { force: true });
+    for (const f of [path.join(VIDEOS, p.id + '.original'), path.join(VIDEOS, p.id + '.mp4'), path.join(BRUTOS, p.id + '.glb'), path.join(PUBLICO, p.id + '.glb'), path.join(PUBLICO, p.id + '.jpg'), path.join(PUBLICO, p.id + '-iphone.glb'), path.join(FOTOS, p.id + '.jpg')]) await fsp.rm(f, { force: true });
     return responder(res, 200, { ok: true });
   }
 
@@ -161,6 +176,24 @@ async function api(req, res, url) {
     if (p.estado !== 'falhou') return responder(res, 409, { erro: 'Esse prato não falhou.' });
     if (!fs.existsSync(path.join(VIDEOS, p.id + '.original'))) return responder(res, 409, { erro: 'O vídeo original não está mais aqui. Envie de novo.' });
     await mudar(p, { estado: 'na fila', erro: null }); enfileirar(p.id);
+    return responder(res, 200, publico(p));
+  }
+
+  // Visual fechado à mão: mexer aqui refaria o arquivo do zero e perderia o acabamento
+  const travado = () => p.travado && responder(res, 409, { erro: 'Este prato tem um visual aprovado à mão. Para refazer, tire "travado" do dados/pratos.json.' });
+
+  // Foto deste prato: pode chegar junto com o vídeo ou depois. A cor é aplicada sozinha
+  if (partes[3] === 'foto' && (req.method === 'POST' || req.method === 'DELETE')) {
+    if (p.travado) return travado();
+    if (p.estado === 'otimizando') return responder(res, 409, { erro: 'Espere um pouco: o prato está sendo ajustado.' });
+    const arq = path.join(FOTOS, p.id + '.jpg'), q = url.searchParams, n = k => q.has(k) ? numero(q.get(k), 0, 1) : null;
+    if (req.method === 'DELETE') await fsp.rm(arq, { force: true });
+    else {
+      const partesFoto = []; let tam = 0; for await (const c of req) { tam += c.length; if (tam > MAX_FOTO) return responder(res, 413, { erro: 'A foto passa de 25 MB.' }); partesFoto.push(c); }
+      if (tam) { let jpg; try { jpg = await sharp(Buffer.concat(partesFoto)).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 92 }).toBuffer(); } catch { return responder(res, 400, { erro: 'Não consegui abrir essa foto. Use JPG, PNG ou WebP.' }); } await fsp.writeFile(arq, jpg); }
+      p.visual = { forca: n('forca') ?? 1, brilho: n('brilho') };
+    }
+    if (p.estado === 'pronto') await gerarSeguro(p); else await mudar(p, {});
     return responder(res, 200, publico(p));
   }
 
@@ -180,6 +213,7 @@ async function api(req, res, url) {
     if (b.largura !== undefined) { const l = numero(b.largura, 3, 80); if (!l) return responder(res, 400, { erro: 'Largura de 3 a 80 cm.' }); campos.largura = l; }
     for (const [k, max] of [['nome', 80], ['preco', 20], ['desc', 300]]) if (b[k] !== undefined) campos[k] = texto(b[k], max);
     if (campos.nome === '') return responder(res, 400, { erro: 'O nome não pode ficar vazio.' });
+    if (p.travado && (campos.giros || campos.largura || 'espelhar' in campos)) return travado();
     Object.assign(p, campos);
     if (campos.giros || campos.largura || 'espelhar' in campos) await gerar(p); else await mudar(p, {});
     return responder(res, 200, publico(p));

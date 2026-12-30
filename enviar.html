@@ -27,6 +27,7 @@ progress{width:100%;height:12px;accent-color:var(--cherry)}
 .ver{grid-column:1/-1;display:grid;gap:10px}
 model-viewer{width:100%;height:320px;background:var(--pink);border-radius:14px;--poster-color:transparent}
 .tam{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.tam label{width:140px}
+.cor{display:grid;gap:10px;border-top:2px solid var(--line);padding-top:14px}select{border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);width:100%;font:inherit;color:inherit}input[type=range]{padding:0;border:0;height:44px;accent-color:var(--cherry)}
 @media(max-width:520px){.prato{grid-template-columns:64px 1fr}.prato>img,.prato>.sem{width:64px;height:64px}}
 </style></head><body>
 <main>
@@ -46,6 +47,7 @@ model-viewer{width:100%;height:320px;background:var(--pink);border-radius:14px;-
 <form id="form">
 <h2>Novo prato</h2>
 <label>Vídeo do prato<input type="file" name="video" accept="video/*" capture="environment" required></label>
+<label>Foto do prato (opcional)<small>Bem iluminada, deste mesmo prato. O sistema usa para deixar a cor do 3D igual. Sem foto, usa o próprio vídeo.</small><input type="file" name="foto" accept="image/*"></label>
 <div class="duas">
 <label>Nome<input name="nome" maxlength="80" required placeholder="Ex.: Parmegiana"></label>
 <label>Preço<input name="preco" maxlength="20" placeholder="R$ 0,00"></label>
@@ -77,8 +79,9 @@ $('form').onsubmit=e=>{
  const x=new XMLHttpRequest();x.open('POST','/api/pratos?'+q);x.setRequestHeader('X-Mesa','painel');x.setRequestHeader('Content-Type',v.type||'video/mp4');
  $('enviar').disabled=true;$('barra').hidden=false;$('msg').textContent='Enviando o vídeo…';
  x.upload.onprogress=p=>{if(p.lengthComputable)$('barra').value=p.loaded/p.total};
- x.onload=()=>{let d={};try{d=JSON.parse(x.responseText)}catch{}$('enviar').disabled=false;$('barra').hidden=true;
+ x.onload=async()=>{let d={};try{d=JSON.parse(x.responseText)}catch{}$('enviar').disabled=false;$('barra').hidden=true;
   if(x.status>=300)return $('msg').textContent=d.erro||'Não consegui enviar.';
+  const foto=f.get('foto');if(foto?.size)try{await pedir(`/api/pratos/${d.id}/foto`,{method:'POST',headers:{'Content-Type':foto.type||'image/jpeg'},body:foto})}catch(e){alert('O vídeo chegou, mas a foto não: '+e.message)}
   $('msg').textContent='Vídeo recebido. Você pode fechar esta página: a montagem continua no servidor.';e.target.reset();carregar()};
  x.onerror=()=>{$('enviar').disabled=false;$('barra').hidden=true;$('msg').textContent='A conexão caiu no meio do envio. Tente de novo.'};
  x.send(v);
@@ -92,12 +95,17 @@ function cartao(p){
  ${erro?`<p>${esc(p.erro)}</p>`:''}${ok?`<p class="soft">${String(p.largura).replace('.',',')} cm de largura, ${String(p.altura).replace('.',',')} cm de altura • ${(p.bytes/1048576).toFixed(1).replace('.',',')} MB</p>`:''}
  <div class="acoes">${ok?`<button class="leve" data-a="ver">${abertos.has(p.id)?'Fechar ajuste':'Conferir e ajustar'}</button>`:''}${erro?'<button class="leve" data-a="tentar">Tentar de novo</button>':''}
  <button class="leve" data-a="apagar">${apagar===p.id?'Toque de novo para apagar':'Apagar'}</button></div></div>
- ${ok&&abertos.has(p.id)?`<div class="ver"><model-viewer src="${esc(modelo)}" alt="${esc(p.nome)} em 3D" camera-controls touch-action="pan-y" shadow-intensity="1" tone-mapping="none" exposure="1.08" environment-image="neutral" camera-orbit="20deg 62deg 105%"></model-viewer>
+ ${ok&&abertos.has(p.id)?`<div class="ver"><model-viewer src="${esc(modelo)}" alt="${esc(p.nome)} em 3D" camera-controls touch-action="pan-y" shadow-intensity="1" tone-mapping="none" exposure="${p.luzAmbiente?1:1.08}" environment-image="${p.luzAmbiente?`modelos/ambientes/${esc(p.luzAmbiente)}.hdr`:'neutral'}" camera-orbit="20deg 62deg 105%"></model-viewer>
  <p class="soft">O prato tem que ficar em pé e apoiado na mesa. Se veio deitado ou de cabeça para baixo, gire. Use "Girar na mesa" até o lado mais bonito ficar de frente: é ele que o cliente vê primeiro.</p>
  <div class="acoes"><button class="leve" data-a="girar" data-e="x" data-g="90">Girar para frente</button><button class="leve" data-a="girar" data-e="z" data-g="90">Girar de lado</button><button class="leve" data-a="girar" data-e="x" data-g="180">Desvirar</button><button class="leve" data-a="girar" data-e="y" data-g="90">Girar na mesa (escolher a frente)</button><button class="leve" data-a="desfazer">Voltar ao original</button></div>
  <p class="soft">Um lado saiu torto ou com buraco? Deixe o lado bom de frente (com "Girar na mesa") e copie ele para trás. Funciona bem em prato quase simétrico: hambúrguer, bolo, pizza.</p>
  <div class="acoes"><button class="leve" data-a="espelhar" data-l="z+" aria-pressed="${p.espelhar==='z+'}">${p.espelhar?'Frente copiada para trás':'Copiar a frente para trás'}</button>${p.espelhar?'<button class="leve" data-a="espelhar" data-l="">Desfazer cópia</button>':''}</div>
- <div class="tam"><label>Largura (cm)<input value="${String(p.largura).replace('.',',')}" inputmode="decimal" data-l></label><button class="leve" data-a="largura">Salvar largura</button></div></div>`:''}
+ <div class="tam"><label>Largura (cm)<input value="${String(p.largura).replace('.',',')}" inputmode="decimal" data-l></label><button class="leve" data-a="largura">Salvar largura</button></div>
+ <div class="cor"><h3>Cor igual ao prato</h3>${p.travado?'<p class="soft">Este prato tem um visual aprovado à mão e está protegido.</p>':`<p class="soft">${p.cor?`Cor tirada ${p.cor.origem==='foto'?'da foto':'do vídeo'} deste prato: ${esc(p.cor.familias.join(', '))||'só a claridade'}.`:'A cor vem do vídeo que você enviou.'} Uma foto bem iluminada deste mesmo prato deixa a cor mais fiel.</p>
+ ${p.cor&&!p.cor.parecido?'<p class="aviso">As cores da foto não batem com este prato. Confira se a foto é dele mesmo.</p>':''}
+ <label>${p.cor?.origem==='foto'?'Trocar a foto':'Foto deste prato'}<input type="file" accept="image/*" data-foto></label>
+ <div class="duas"><label>Força da cor<input type="range" min="0" max="1" step=".05" value="${p.visual?.forca??1}" data-forca></label><label>Brilho<select data-brilho>${[['','Medir sozinho'],['0.25','Seco'],['0.5','Médio'],['0.85','Molhado']].map(([v,t])=>`<option value="${v}" ${String(p.visual?.brilho??'')===String(v&&+v)?'selected':''}>${t}</option>`).join('')}</select></label></div>
+ <div class="acoes"><button class="leve" data-a="foto">Aplicar cor e brilho</button>${p.cor?.origem==='foto'?'<button class="leve" data-a="semfoto">Usar só o vídeo</button>':''}</div>`}</div></div>`:''}
  </article>`;
 }
 
@@ -117,11 +125,16 @@ $('pratos').onclick=async e=>{
  b.disabled=true;
  try{
   if(a==='apagar'){await pedir('/api/pratos/'+id,{method:'DELETE'});apagar=null}
+  else if(a==='foto')await mandarFoto(c);
+  else if(a==='semfoto')await pedir(`/api/pratos/${id}/foto`,{method:'DELETE'});
   else if(a==='tentar')await pedir(`/api/pratos/${id}/tentar`,{method:'POST'});
   else{b.textContent='Ajustando…';const corpo=a==='girar'?{girar:{eixo:b.dataset.e,graus:+b.dataset.g}}:a==='desfazer'?{desfazer:true}:a==='espelhar'?{espelhar:b.dataset.l||null}:{largura:c.querySelector('input[data-l]').value};await pedir(`/api/pratos/${id}/ajustar`,{method:'POST',body:JSON.stringify(corpo)})}
  }catch(err){alert(err.message)}
  carregar();
 };
+// a foto é sempre deste prato: escolheu, o sistema recorta a comida e acerta a cor sozinho
+async function mandarFoto(c,arquivo=null){const q=new URLSearchParams({forca:c.querySelector('[data-forca]').value}),br=c.querySelector('[data-brilho]').value;if(br)q.set('brilho',br);c.querySelector('[data-a=foto]').textContent='Acertando a cor…';await pedir(`/api/pratos/${c.dataset.id}/foto?`+q,{method:'POST',headers:{'Content-Type':arquivo?.type||'image/jpeg'},body:arquivo})}
+$('pratos').onchange=async e=>{const i=e.target.closest('[data-foto]');if(!i?.files[0])return;i.disabled=true;try{await mandarFoto(i.closest('.prato'),i.files[0])}catch(err){alert(err.message)}$('pratos').dataset.html='';carregar()};
 carregar();
 }
 </script></body></html>

@@ -76,3 +76,25 @@ test('espelhar copia a metade boa e deixa o prato simétrico', async () => {
   const { min, max } = getBounds(doc.getRoot().listScenes()[0]);
   assert.ok(Math.abs(min[2] + max[2]) < 1e-4, `frente e trás iguais: ${min[2]} / ${max[2]}`);
 });
+
+test('aproxima a cor de cada ingrediente da foto e cria a versão do iPhone', async () => {
+  const sharp = (await import('sharp')).default, { FAMILIAS, corDe } = await import('../../cores.js'), pasta = path.join(import.meta.dirname, '..', '..', 'modelos');
+  const burger = fs.readFileSync(path.join(pasta, 'laboratorio', 'cheeseburger-original.glb')), foto = await sharp(path.join(pasta, 'enviados', 'd0be093f0454.jpg')).modulate({ brightness: 1.15, hue: 12 }).jpeg().toBuffer();
+  const r = await preparar(burger, { largura: 0.13, semLuz: true, visual: { imagens: [foto], forca: 1 } });
+  assert.ok(r.analise.familias.includes('pão e massa') && r.analise.familias.includes('queijo e amarelo'));
+  assert.ok(r.analise.parecido, 'a foto é do mesmo prato');
+  assert.ok(r.analise.brilho >= .25 && r.analise.brilho <= .85); assert.ok(r.iphone.length > 1e5 && r.glb.length > r.iphone.length);
+  assert.ok(Math.abs(r.medidas.largura - 0.13) < 1e-4, 'o tamanho não muda'); assert.equal(FAMILIAS.length, 8); assert.equal(corDe([1, 0, 0]).join(), '255,255,255');
+});
+
+test('força zero não muda a cor', async () => {
+  const c = await import('../../cores.js'), px = new Uint8Array(400).map((_, i) => i % 4 === 3 ? 255 : (i * 53) % 256), p = c.paleta(c.pontosDaTextura(px, 10, 10)), o = c.aplicar(px, c.tabela(c.comparar(p, p), 0));
+  for (let i = 0; i < px.length; i++) assert.ok(Math.abs(px[i] - o[i]) <= 2, `${px[i]} virou ${o[i]}`);
+});
+
+test('preto continua preto mesmo com foto bem mais clara', async () => {
+  const c = await import('../../cores.js'), px = cor => Uint8Array.from({ length: 4000 }, (_, i) => [...cor[(i >> 2) % cor.length], 255][i % 4]);
+  const m = px([[70, 41, 30], [176, 106, 52], [20, 18, 17]]), f = px([[92, 58, 44], [226, 192, 144], [200, 190, 180]]), p = x => c.paleta(c.pontosDaTextura(x, 50, 20));
+  const o = c.aplicar(Uint8Array.from([20, 18, 17, 255]), c.tabela(c.comparar(p(m), p(f))));
+  assert.ok(Math.max(...o.slice(0, 3)) < 36, `preto virou ${[...o]}`);
+});

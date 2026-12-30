@@ -21,7 +21,8 @@
   "triangulos": 47030,
   "medida": "Tamanho família: 40 cm de pizza, 47 cm com a forma e as alças.",
   "luzAmbiente": "restaurante",
-  "iphone": true
+  "iphone": true,
+  "travado": true
  },
  {
   "id": "d0be093f0454",
@@ -38,16 +39,36 @@
   "estado": "pronto",
   "simulado": false,
   "criado": 1798502675699,
-  "atualizado": 1798503732716,
+  "atualizado": 1798647773388,
   "erro": null,
   "capa": "modelos/enviados/d0be093f0454.jpg",
   "tarefa": "700b1c02c8bd47bc9197d0803ead9140",
   "enviado": 1798502688247,
   "modelo": "modelos/enviados/d0be093f0454.glb",
-  "versao": 5,
+  "versao": 7,
   "altura": 10.1,
-  "bytes": 479200,
+  "bytes": 647812,
   "triangulos": 15486,
-  "espelhar": "z+"
+  "espelhar": "z+",
+  "visual": {
+   "forca": 1,
+   "brilho": null
+  },
+  "luzAmbiente": "estudio",
+  "iphone": true,
+  "cor": {
+   "familias": [
+    "carne e tostado",
+    "pão e massa",
+    "queijo e amarelo",
+    "molho e vermelho",
+    "folha e verde"
+   ],
+   "distancia": 2.1,
+   "coberto": 76,
+   "parecido": true,
+   "brilho": 0.46,
+   "origem": "video"
+  }
  }
 ]

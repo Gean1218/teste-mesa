@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Cor igual à foto</title><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d0f08);--ink:light-dark(#2e130a,#fff1e2);--soft:light-dark(#755a4a,#dcbda6);--pink:light-dark(#ffd98a,#5a3413);--cherry:light-dark(#b8240f,#ffa071);--on:light-dark(#fff,#2e130a);--line:light-dark(#f0dfc8,#5d3b22)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif}h1,h2,p{margin:0}button,select,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--cherry);outline-offset:2px}[hidden]{display:none!important}
+main{display:grid;max-width:1180px;margin:auto}#palco{position:relative;height:44dvh;background:var(--pink)}#palco canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#comparar{position:absolute;right:12px;bottom:12px;min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--bg);font-weight:600;font-size:15px;user-select:none;-webkit-user-select:none;touch-action:none}
+#painel{padding:18px 18px 40px;display:grid;gap:18px;align-content:start}h1{font-size:26px;line-height:1.15;font-weight:800}h2{font-size:17px;font-weight:800}.soft{color:var(--soft)}#aviso{min-height:46px}
+label{display:grid;gap:4px;font-weight:600}label span{display:flex;justify-content:space-between}output{color:var(--soft);font-weight:400}select{min-height:46px;width:100%;padding:0 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg)}input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--cherry)}
+#escolher{display:grid;place-items:center;min-height:56px;border-radius:16px;background:var(--cherry);color:var(--on);font-weight:800;font-size:18px;cursor:pointer}#escolher:focus-within{outline:3px solid var(--cherry);outline-offset:3px}#arquivo{position:absolute;opacity:0;width:1px;height:1px}
+#ajustes{display:grid;gap:14px}#familias{display:grid;gap:8px}.fam{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center}.tons{display:flex;align-items:center;gap:6px}.tons i{display:block;width:26px;height:26px;border-radius:8px;border:1px solid var(--line)}
+.leve{min-height:46px;border:2px solid var(--line);border-radius:12px;background:none;font-weight:600}a{color:var(--cherry)}
+@media(min-width:820px){main{grid-template-columns:1.35fr 1fr}#palco{position:sticky;top:0;height:100dvh}#painel{padding:32px}}
+</style></head><body><main>
+<div id="palco"><button id="comparar" hidden>Segure para ver a cor antiga</button></div>
+<div id="painel"><h1>Cor igual à foto</h1>
+<label>Prato em 3D<select id="prato"></select></label>
+<label id="escolher"><input type="file" id="arquivo" accept="image/*">Trocar pela foto do restaurante</label>
+<p class="soft" id="aviso" role="status">Escolha uma foto. Ela não sai do seu celular.</p>
+<div id="moldura"></div><p class="soft" id="dica" hidden>A comida é achada sozinha. Se errar, arraste a moldura.</p>
+<div id="ajustes" hidden><label><span>Força da cor<output id="v-forca"></output></span><input type="range" id="forca" min="0" max="1" step=".01" value="1"></label><label><span>Brilho<output id="v-brilho"></output></span><input type="range" id="brilho" min="0" max="1" step=".01" value=".5"></label></div>
+<div id="familias"></div><button class="leve" id="copiar" hidden>Copiar ajustes</button>
+<p class="soft">A cor muda, a forma não: se a foto tem cogumelo e o 3D não, ele não aparece.</p><p><a href="./">Voltar ao cardápio</a></p></div></main>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","ort":"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.wasm.min.mjs"}}</script>
+<script type="module">
+import * as T from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {carregar} from './mesa.js?v=10';
+import {ambiente} from './ambiente.js?v=1';
+import * as C from './cores.js?v=1';
+import {abrirFoto} from './foto-recorte.js?v=1';
+import {acharComida} from './recorte.js?v=1';
+const $ = i => document.getElementById(i), diz = t => $('aviso').textContent = t;
+const PRATOS = [['modelos/laboratorio/cheeseburger-original.glb?v=1', 'Cheeseburger artesanal', 'modelos/enviados/d0be093f0454.jpg'], ['modelos/laboratorio/pizza-original.glb?v=1', 'Pizza da casa', 'modelos/enviados/f65d1e62e840.jpg'], ['modelos/croissant.glb?v=7', 'Croissant'], ['modelos/bolo-morango.glb?v=7', 'Bolo de chocolate com morango'], ['modelos/bolo-cenoura.glb?v=7', 'Bolo de cenoura']];
+$('prato').innerHTML = PRATOS.map((p, i) => `<option value="${i}">${p[1]}</option>`).join('');
+const r = new T.WebGLRenderer({antialias: true, alpha: true}); r.setClearColor(0, 0); r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.toneMapping = T.NoToneMapping;
+const cena = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .01, 20), caixa = $('palco'); caixa.prepend(r.domElement); cena.environment = ambiente(r, 'estudio');
+const ctl = new OrbitControls(cam, r.domElement); ctl.enablePan = false; ctl.enableDamping = true; ctl.autoRotate = !matchMedia('(prefers-reduced-motion:reduce)').matches; ctl.autoRotateSpeed = .8; ctl.addEventListener('start', () => ctl.autoRotate = false);
+let prato = null, malhas = [], modelo = null, foto = null, comp = null, brilho = .5, pedido = 0, raio = .2;
+function enquadrar() { const w = caixa.clientWidth, h = caixa.clientHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const d = raio / Math.sin(Math.PI / 12) * Math.max(1, 1 / cam.aspect); cam.position.sub(ctl.target).setLength(d).add(ctl.target); ctl.minDistance = d * .3; ctl.maxDistance = d * 1.8; }
+new ResizeObserver(enquadrar).observe(caixa);
+const tela = (img, max) => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(img, 0, 0, c.width, c.height); return [c, x, x.getImageData(0, 0, c.width, c.height)]; };
+async function abrir(i) {
+  const n = ++pedido; diz('Carregando o prato…'); const molde = await carregar(PRATOS[i][0]); if (n !== pedido) return; if (prato) cena.remove(prato); prato = molde.clone(); malhas = []; const pontos = [], usos = new Map();
+  prato.traverse(o => { const map = o.isMesh && o.material.map; if (!map) return; const uv = o.geometry.attributes.uv, ind = o.geometry.index, e = usos.get(map) || {map, uso: new Uint8Array(256 * 256), obj: []}; usos.set(map, e); C.usoDaTextura(k => [uv.getX(k), uv.getY(k)], ind ? ind.array : Array.from({length: uv.count}, (_, k) => k), 256, e.uso); e.obj.push(o); });
+  for (const e of usos.values()) { const [c, x, d] = tela(e.map.image, 2048); e.d = d.data; for (const v of C.pontosDaTextura(d.data, c.width, c.height, e.uso, 256)) pontos.push(v);
+    const nova = e.map.clone(); nova.source = new T.Source(c); nova.needsUpdate = true; const [b, bx] = tela(e.map.image, 512), bt = new T.DataTexture(new Uint8Array(b.width * b.height * 4), b.width, b.height); bt.wrapS = e.map.wrapS; bt.wrapT = e.map.wrapT; bt.magFilter = T.LinearFilter; bt.minFilter = T.LinearMipmapLinearFilter; bt.generateMipmaps = true;
+    e.c = c; e.x = x; e.t = nova; e.b = b; e.bx = bx; e.bt = bt; e.velho = e.obj[0].material; e.novo = new T.MeshPhysicalMaterial({color: 0, emissive: '#fff', emissiveMap: nova, roughness: 1, metalness: 0, side: T.DoubleSide}); malhas.push(e); }
+  modelo = C.paleta(pontos); cena.add(prato); const cx = new T.Box3().setFromObject(prato), t = cx.getSize(new T.Vector3()); raio = Math.max(t.x, t.y, t.z) * .56; ctl.target.set(0, t.y * .5, 0); cam.position.copy(ctl.target).add(new T.Vector3(.3, t.y / t.x > .5 ? .38 : .9, 1)); enquadrar();
+  foto = null; comp = null; $('moldura').replaceChildren(); $('familias').innerHTML = ''; for (const k of ['ajustes', 'copiar', 'comparar', 'dica']) $(k).hidden = true;
+  // a referencia e sempre a foto deste prato
+  if (PRATOS[i][2]) usar(await (await fetch(PRATOS[i][2])).blob(), 'Foto que o restaurante enviou com este prato. '); else diz('Este prato ainda não tem foto. Escolha uma foto dele: ela não sai do seu celular.');
+}
+let ia = null; const abrirIa = () => ia ??= (async () => { const ort = await import('ort'); ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/'; return [ort, await ort.InferenceSession.create('modelos/ia/u2netp.onnx', {executionProviders: ['wasm']})]; })().catch(e => { ia = null; throw e; });
+let origem = '';
+async function usar(arquivo, texto = '') {
+  const n = pedido, f = await abrirFoto(arquivo, $('moldura'), () => { if (foto) { foto.masc = null; casar(); } }); if (n !== pedido) return; origem = texto; foto = null; diz(texto + 'Achando a comida na foto…');
+  try { const r = await acharComida(...await abrirIa(), f.px, f.w, f.h); if (r.ok) { f.masc = r.m; f.mover(r.recorte); } } catch (e) { console.warn('Recorte automatico', e); }
+  if (n !== pedido) return; foto = f; $('dica').hidden = false; casar();
+}
+function casar() { // compara a foto com o modelo
+  comp = C.comparar(modelo, C.paleta(C.pontosDaFoto(foto.px, foto.w, foto.h, foto.recorte, foto.masc))); brilho = C.brilhoDaFoto(foto.px, foto.w, foto.h, foto.recorte); $('brilho').value = brilho;
+  const s = C.resumo(comp); pintar(); $('ajustes').hidden = $('copiar').hidden = $('comparar').hidden = false;
+  diz(s.parecido ? `${origem}Achei na foto e no 3D: ${s.familias.join(', ')}.` : 'As cores não batem com este prato. Use uma foto deste mesmo prato.');
+  const cor = p => { const v = C.corDe(p); return `rgb(${v})`; }; $('familias').innerHTML = s.familias.length ? '<h2>De → para</h2>' + comp.filter(x => x.ok).map(x => `<div class="fam"><span>${x.nome[0].toUpperCase() + x.nome.slice(1)}</span><span class="tons"><i style="background:${cor(x.de)}"></i>→<i style="background:${cor(x.para)}"></i></span></div>`).join('') : '';
+}
+function pintar() {
+  const f = +$('forca').value; brilho = +$('brilho').value; $('v-forca').textContent = Math.round(f * 100) + '%'; $('v-brilho').textContent = Math.round(brilho * 100) + '%'; if (!comp) return; const tb = C.tabela(comp, f), m = C.material(brilho);
+  for (const e of malhas) { e.x.putImageData(new ImageData(C.aplicar(e.d, tb), e.c.width, e.c.height), 0, 0); e.t.needsUpdate = true; e.bx.drawImage(e.c, 0, 0, e.b.width, e.b.height); const d = e.bx.getImageData(0, 0, e.b.width, e.b.height), g = C.mapaBrilho(d.data, e.b.width, e.b.height, brilho); e.bt.image.data.set(g); e.bt.needsUpdate = true;
+    const n = e.novo; n.roughnessMap = n.clearcoatMap = n.specularIntensityMap = e.bt; n.specularIntensity = m.especular; n.clearcoat = m.verniz; n.clearcoatRoughness = m.rugosidadeVerniz; n.needsUpdate = true; for (const o of e.obj) o.material = n; }
+}
+let espera = 0; const depois = () => { cancelAnimationFrame(espera); espera = requestAnimationFrame(pintar); };
+$('forca').oninput = $('brilho').oninput = depois;
+$('prato').onchange = e => abrir(+e.target.value).catch(falhou); const falhou = e => { console.error(e); diz('O prato não carregou. Confira a internet e tente de novo.'); };
+$('arquivo').onchange = async e => { const a = e.target.files[0]; if (!a) return; try { await usar(a); } catch (err) { diz(err.message); } };
+const seg = $('comparar'), ver = v => { for (const e of malhas) for (const o of e.obj) o.material = v && comp ? e.novo : e.velho; }; seg.onpointerdown = e => { e.preventDefault(); ver(false); }; for (const n of ['pointerup', 'pointercancel', 'pointerleave', 'blur', 'keyup']) seg.addEventListener(n, () => ver(true)); seg.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') ver(false); }; seg.oncontextmenu = e => e.preventDefault();
+$('copiar').onclick = async () => { const n = v => Math.round(v * 1000) / 1000, t = 'Cor pela foto, ' + PRATOS[$('prato').value][1] + ': ' + JSON.stringify({forca: n(+$('forca').value), brilho: n(brilho), recorte: Object.fromEntries(Object.entries(foto.recorte).map(([k, v]) => [k, n(v)]))}); try { await navigator.clipboard.writeText(t); $('copiar').textContent = 'Copiado!'; setTimeout(() => $('copiar').textContent = 'Copiar ajustes', 1800); } catch (e) { diz(t); } };
+r.setAnimationLoop(() => { if (document.hidden) return; ctl.update(); r.render(cena, cam); });
+abrir(0).catch(falhou);
+</script></body></html>

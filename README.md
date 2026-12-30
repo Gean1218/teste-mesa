@@ -54,7 +54,33 @@ Depois de pronto, abra **Conferir e ajustar** no painel. Lá dá para girar o pr
 
 ### Visual aprovado da pizza (30/12/2026)
 
-Os valores estão em `servidor/ferramentas-pizza/receita-pizza.json` e já foram gravados no arquivo 3D: cor nas texturas, brilho e relevo no material, reflexo do ambiente `restaurante` (`ambiente.js` e `modelos/ambientes/restaurante.hdr`). O iPhone usa `f65d1e62e840-iphone.glb`, só com a cor. O modelo sem ajuste está em `modelos/laboratorio/pizza-original.glb`. **Usar "Conferir e ajustar" na pizza pelo painel refaz o arquivo a partir do bruto e apaga esse visual.**
+Os valores estão em `servidor/ferramentas-pizza/receita-pizza.json` e já foram gravados no arquivo 3D: cor nas texturas, brilho e relevo no material, reflexo do ambiente `restaurante` (`ambiente.js` e `modelos/ambientes/restaurante.hdr`). O iPhone usa `f65d1e62e840-iphone.glb`, só com a cor. O modelo sem ajuste está em `modelos/laboratorio/pizza-original.glb`. A pizza está travada para o painel não refazer o arquivo e apagar esse visual.
+
+## Cor igual ao prato
+
+A referência é **sempre o próprio prato**: a foto que o restaurante enviou dele ou, sem foto, 4 quadros do vídeo que ele enviou. Roda sozinho no fim da montagem.
+
+1. `recorte.js` acha a comida na imagem (U²-Net, 4,5 MB, roda no próprio servidor, sem custo por foto).
+2. `cores.js` separa imagem e modelo em famílias: pão, carne, queijo, vermelho, rosado, verde e branco.
+3. Aproxima claridade, matiz e intensidade de cada família, com limite para não inventar cor. Preto e cinza não mudam.
+4. Mede o brilho na imagem e aplica por ingrediente. O iPhone recebe só a cor (`-iphone.glb`).
+
+- **Painel** (`enviar.html`): a foto vai junto com o vídeo ou depois, em Conferir e ajustar. Ela fica em `dados/fotos/`, fora do site e do GitHub.
+- **`cores.html`**: teste no celular, sem servidor. A foto não sai do aparelho e nada é gravado.
+- Rotas: `POST /api/pratos/:id/foto?forca&brilho` (corpo: a imagem; vazio só refaz) e `DELETE` para usar só o vídeo.
+- Prato com `"travado": true` em `dados/pratos.json` (a pizza) não é refeito pelo painel.
+
+Limites: a cor muda, a forma não. O sistema não sabe se a foto é de outro prato parecido: quem aprova precisa olhar.
+
+### Ferramentas abertas
+
+| Peça | Uso | Licença |
+|---|---|---|
+| U²-Net (`modelos/ia/u2netp.onnx`, do pacote rembg) | Achar a comida | Apache 2.0 |
+| ONNX Runtime Web | Rodar a IA no servidor e no celular | MIT |
+| BiRefNet | Troca futura, recorte mais fino e bem mais pesado | MIT |
+| TRELLIS.2 | Foto para 3D em servidor próprio (GPU NVIDIA de 24 GB) | MIT |
+| RMBG 2.0, `@imgly/background-removal` | **Não usar sem contrato**: licença não comercial e AGPL | |
 
 ## Pastas
 

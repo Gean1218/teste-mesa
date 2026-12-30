@@ -5,6 +5,10 @@ import { ALL_EXTENSIONS, KHRMaterialsUnlit } from '@gltf-transform/extensions';
 import { dedup, prune, weld, simplify, textureCompress, meshopt, transformPrimitive } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
+import { KHRMaterialsClearcoat, KHRMaterialsSpecular } from '@gltf-transform/extensions';
+import fs from 'node:fs/promises';
+import * as cores from '../cores.js';
+import { acharComida } from '../recorte.js';
 
 // Até 80 mil triângulos e textura de 4096 px: os ingredientes ficam nítidos de perto.
 // A malha sai comprimida com Meshopt e as texturas em WebP. O app abre esse formato
@@ -117,12 +121,57 @@ export async function otimizar(doc, { triangulos: alvo = LIMITES.triangulos, tex
   return { antes: Math.round(antes), depois: Math.round(triangulos(doc)) };
 }
 
+const cru = async (img, lado) => { const s = sharp(img).rotate().ensureAlpha(); const { data, info } = await (lado ? s.resize(lado, lado, { fit: 'inside', withoutEnlargement: true }) : s).raw().toBuffer({ resolveWithObject: true }); return [data, info.width, info.height]; };
+
+// Acha a comida na imagem sozinho (recorte.js). Sem o modelo de IA, usa a moldura
+let ia = null;
+async function achar(px, w, h) {
+  try {
+    ia ??= (async () => { const ort = await import('onnxruntime-web/wasm'); ort.env.wasm.numThreads = 1; return [ort, await ort.InferenceSession.create(await fs.readFile(new URL('../modelos/ia/u2netp.onnx', import.meta.url)), { executionProviders: ['wasm'] })]; })();
+    const [ort, sessao] = await ia, r = await acharComida(ort, sessao, px, w, h); return r.ok ? r : null;
+  } catch (e) { console.error('Recorte automático:', e.message); return null; }
+}
+
+// Aproxima a cor de cada ingrediente do modelo da cor real do prato
+// visual: { imagens [Buffer] (a foto do restaurante ou quadros do próprio vídeo), forca 0 a 1, brilho 0 a 1 ou null (mede nas imagens) }
+export async function colorir(doc, { imagens, forca = 1, brilho = null }) {
+  const daFoto = [], brilhos = [], pontos = [], texturas = new Map();
+  for (const img of imagens) { const [px, w, h] = await cru(img, 900), r = await achar(px, w, h); for (const v of cores.pontosDaFoto(px, w, h, r?.recorte, r?.m)) daFoto.push(v); brilhos.push(cores.brilhoDaFoto(px, w, h, r?.recorte)); }
+  const alvo = cores.paleta(daFoto);
+  for (const p of doc.getRoot().listMeshes().flatMap(m => m.listPrimitives())) {
+    const t = p.getMaterial()?.getBaseColorTexture(), uv = p.getAttribute('TEXCOORD_0'), ind = p.getIndices(); if (!t || !uv) continue;
+    if (!texturas.has(t)) texturas.set(t, new Uint8Array(256 * 256));
+    cores.usoDaTextura(i => uv.getElement(i, []), ind ? ind.getArray() : Array.from({ length: uv.getCount() }, (_, i) => i), 256, texturas.get(t));
+  }
+  if (!texturas.size) throw new Error('O modelo não tem textura para colorir.');
+  for (const [t, uso] of texturas) { const [d, W, H] = await cru(t.getImage(), 1024); for (const v of cores.pontosDaTextura(d, W, H, uso, 256)) pontos.push(v); }
+  const comp = cores.comparar(cores.paleta(pontos), alvo), tabela = cores.tabela(comp, forca);
+  for (const t of texturas.keys()) { const [d, W, H] = await cru(t.getImage()), o = cores.aplicar(d, tabela); t.setImage(await sharp(Buffer.from(o.buffer), { raw: { width: W, height: H, channels: 4 } }).webp({ quality: 97 }).toBuffer()).setMimeType('image/webp').setURI(''); }
+  return { ...cores.resumo(comp), brilho: brilho ?? Math.round(brilhos.reduce((x, y) => x + y, 0) / brilhos.length * 100) / 100 };
+}
+
+// Brilho por ingrediente: a cor da foto fica intacta (emissiva) e a luz do ambiente entra só como reflexo
+async function envernizar(doc, brilho) {
+  const f = cores.material(brilho);
+  for (const m of doc.getRoot().listMaterials()) {
+    const t = m.getBaseColorTexture(); if (!t) continue; const [d, W, H] = await cru(t.getImage(), 512);
+    const mapa = doc.createTexture('brilho').setMimeType('image/webp').setImage(await sharp(Buffer.from(cores.mapaBrilho(d, W, H, brilho).buffer), { raw: { width: W, height: H, channels: 4 } }).webp({ quality: 90, alphaQuality: 95 }).toBuffer());
+    m.setExtension('KHR_materials_unlit', null); m.setBaseColorFactor([0, 0, 0, 1]).setEmissiveTexture(t).setEmissiveFactor([1, 1, 1]).setMetallicFactor(0).setRoughnessFactor(1).setMetallicRoughnessTexture(mapa);
+    m.setExtension('KHR_materials_specular', doc.createExtension(KHRMaterialsSpecular).createSpecular().setSpecularFactor(f.especular).setSpecularTexture(mapa));
+    m.setExtension('KHR_materials_clearcoat', doc.createExtension(KHRMaterialsClearcoat).createClearcoat().setClearcoatFactor(f.verniz).setClearcoatTexture(mapa).setClearcoatRoughnessFactor(f.rugosidadeVerniz));
+  }
+  for (const e of doc.getRoot().listExtensionsUsed()) if (e.extensionName === 'KHR_materials_unlit') e.dispose();
+}
+
 // Lê o GLB bruto, posiciona, otimiza e devolve o GLB pronto
 export async function preparar(bruto, opcoes = {}) {
   const leitor = await io(), doc = await leitor.readBinary(bruto);
   const medidas = opcoes.manterTamanho ? posicionar(doc, { giros: opcoes.giros }) : posicionar(doc, opcoes);
   if (opcoes.espelhar) await espelhar(doc, opcoes.espelhar);
+  const analise = opcoes.visual?.imagens?.length ? await colorir(doc, opcoes.visual) : null;
   const tri = await otimizar(doc, opcoes);
-  const glb = await leitor.writeBinary(doc);
-  return { glb, medidas, triangulos: tri };
+  let glb = await leitor.writeBinary(doc), iphone = null;
+  // O visor do iPhone tem luz própria: ele recebe só a cor, sem o brilho
+  if (analise) { iphone = glb; await envernizar(doc, analise.brilho); glb = await leitor.writeBinary(doc); }
+  return { glb, iphone, medidas, triangulos: tri, analise };
 }

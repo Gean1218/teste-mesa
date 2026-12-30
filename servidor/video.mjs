@@ -29,6 +29,16 @@ export async function ajustar(entrada, saida, { largura, altura, segundos }, lim
   await rodar('ffmpeg', ['-v', 'error', '-y', '-i', entrada, '-t', String(Math.min(segundos, lim.segundos)), '-vf', escala, '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '12', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', saida], { timeout: 20 * 60000 });
 }
 
+// Quadros espalhados pelo vídeo, para servir de referência de cor
+export async function quadros(entrada, segundos, n = 4) {
+  const lista = [];
+  for (let i = 0; i < n; i++) {
+    const { stdout } = await rodar('ffmpeg', ['-v', 'error', '-ss', String(segundos * (i + .5) / n), '-i', entrada, '-frames:v', '1', '-vf', "scale=900:900:force_original_aspect_ratio=decrease", '-f', 'image2pipe', '-c:v', 'png', '-'], { timeout: 60000, encoding: 'buffer', maxBuffer: 32 * 1024 ** 2 });
+    if (stdout.length) lista.push(stdout);
+  }
+  return lista;
+}
+
 export async function capa(entrada, saida, segundos) {
   await rodar('ffmpeg', ['-v', 'error', '-y', '-ss', String(segundos * 0.3), '-i', entrada, '-frames:v', '1', '-vf', "scale=512:512:force_original_aspect_ratio=increase,crop=512:512", '-q:v', '4', saida], { timeout: 60000 });
 }
