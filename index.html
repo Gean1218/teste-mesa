@@ -32,7 +32,7 @@ model-viewer{width:100%;height:100%;background:transparent;--poster-color:transp
 <div id="info"><div class="top"><h1 id="name">Bolo de chocolate com morango</h1><p id="price">R$ 89,00</p></div><p id="desc">Massa de chocolate, ganache e morangos frescos. Inteiro, 24 cm.</p>
 <button id="ar" disabled>Carregando o prato…</button><button id="simple" hidden>O prato não apareceu? Abrir modo simples</button><p class="note" id="note" role="status"></p>
 <div id="list" role="group" aria-label="Escolha o prato"></div>
-<p class="note">Demonstração com preços fictícios. Pratos em tamanho real. Modelos 3D: Poly Haven (CC0).</p></div>
+<p class="note">Demonstração com preços fictícios. Pratos em tamanho real. Modelos 3D: Poly Haven (CC0). <a href="painel.html" style="color:inherit">Área do restaurante: enviar vídeo ou fotos</a></p></div>
 </main>
 <div id="xrui"><button id="xrclose">Fechar</button><div><p id="xrmsg" role="status"></p><div class="xrb"><button id="xrgo" hidden>Colocar aqui</button></div></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
@@ -47,12 +47,21 @@ const $=i=>document.getElementById(i),mv=$('mv'),ar=$('ar'),note=$('note'),frame
 if(matchMedia('(prefers-reduced-motion:reduce)').matches)mv.removeAttribute('auto-rotate');
 let orb='20deg 66deg 105%';const say=t=>note.textContent=t;
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const lista=()=>$('list').innerHTML=P.map((p,i)=>`<button data-i="${i}" aria-pressed="${i===P.indexOf(escolhido)}"><img src="modelos/${esc(p.capa)}?v=${p.v||7}" alt="">${esc(p.nome)}</button>`).join('');
+const onde=x=>/^https?:/.test(x)?x:'modelos/'+x;
+const lista=()=>$('list').innerHTML=P.map((p,i)=>`<button data-i="${i}" aria-pressed="${i===P.indexOf(escolhido)}"><img src="${esc(onde(p.capa))}?v=${p.v||7}" alt="">${esc(p.nome)}</button>`).join('');
 let escolhido=P[0];lista();
+// Pratos do banco (nuvem.js). ?r=slug mostra outro restaurante; ?prova=codigo abre um prato antes de publicar
+async function daNuvem(){const N=await import('./nuvem.js?v=1').catch(()=>null);if(!N?.ligado)return;const q=new URLSearchParams(location.search),r=q.get('r'),t=q.get('prova');
+ const vira=x=>({id:x.id,arq:N.arquivo(ios&&x.iphone?x.iphone:x.modelo),v:x.versao,luz:x.luz||'',nome:x.nome,preco:x.preco,desc:[x.descricao,`${String(+x.largura).replace('.',',')} cm de largura.`].filter(Boolean).join(' '),capa:x.capa?N.arquivo(x.capa):'acai.png'});
+ try{const slug=r||N.RESTAURANTE,d=slug?await N.cardapio(slug):[];if(r&&d.length)P.length=0;
+  for(const x of [...d].reverse()){const i=x.substitui?P.findIndex(p=>p.id===x.substitui):-1;if(i<0)P.push(vira(x));else P[i]=vira(x)}
+  let foco=null;if(t){const [x]=await N.prova(t);if(x){foco=vira(x);foco.nome+=' (teste)';P.unshift(foco)}}
+  if(foco||!P.includes(escolhido)){escolhido=foco||P[0];lista();$('list').children[P.indexOf(escolhido)].setAttribute('aria-pressed','false');$('list').children[P.indexOf(escolhido)].click()}else lista()}catch(e){console.warn('Banco',e)}}
+
 // Pratos enviados pelo painel (enviar.html): ficam no fim da lista
-fetch('dados/pratos.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(d=>{for(const x of d.filter(x=>x.estado==='pronto').reverse())P.push({arq:'enviados/'+x.id+(ios&&x.iphone?'-iphone':'')+'.glb',luz:x.luzAmbiente||'',v:x.versao,nome:x.nome+(x.simulado?' (simulação)':''),preco:x.preco,desc:[x.desc,x.medida||`${String(x.largura).replace('.',',')} cm de largura.`].filter(Boolean).join(' ')+(x.simulado?' Modelo de exemplo, não é deste prato.':''),capa:x.capa?x.capa.replace(/^modelos\//,''):'acai.png'});lista()}).catch(()=>{});
+fetch('dados/pratos.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(d=>{for(const x of d.filter(x=>x.estado==='pronto').reverse())P.push({id:x.id,arq:'enviados/'+x.id+(ios&&x.iphone?'-iphone':'')+'.glb',luz:x.luzAmbiente||'',v:x.versao,nome:x.nome+(x.simulado?' (simulação)':''),preco:x.preco,desc:[x.desc,x.medida||`${String(x.largura).replace('.',',')} cm de largura.`].filter(Boolean).join(' ')+(x.simulado?' Modelo de exemplo, não é deste prato.':''),capa:x.capa?x.capa.replace(/^modelos\//,''):'acai.png'});lista()}).catch(()=>{}).then(daNuvem);
 $('list').onclick=e=>{const b=e.target.closest('button');if(!b||b.getAttribute('aria-pressed')==='true')return;const p=escolhido=P[b.dataset.i];for(const x of $('list').children)x.setAttribute('aria-pressed',x===b);ar.disabled=true;ar.textContent='Carregando o prato…';abrir(p);$('name').textContent=p.nome;$('price').textContent=p.preco;$('desc').textContent=p.desc;scrollTo({top:0,behavior:'smooth'})};
-let luz='',atual='',ehFoto=false,vis=null,pedido=0;const urlDe=p=>`modelos/${p.arq}?v=${p.v||7}`;
+let luz='',atual='',ehFoto=false,vis=null,pedido=0;const urlDe=p=>`${onde(p.arq)}?v=${p.v||7}`;
 async function abrir(p){const n=++pedido;atual=urlDe(p);ehFoto=p.arq.endsWith('.foto');$('foto').hidden=!ehFoto;$('lado').hidden=true;mv.hidden=ehFoto;vis?.ligar(false);
  if(!ehFoto){if(p.usdz)mv.setAttribute('ios-src',`modelos/${p.usdz}?v=7`);else mv.removeAttribute('ios-src');luz=p.luz||'';mv.setAttribute('environment-image',luz?`modelos/ambientes/${luz}.hdr`:'neutral');mv.setAttribute('exposure',luz?'1':'1.08');mv.setAttribute('alt',p.nome+' em 3D');mv.setAttribute('camera-orbit',orb=p.orbita||'20deg 62deg 105%');if(mv.getAttribute('src')===atual&&mv.loaded)pronto();else mv.setAttribute('src',atual);return}
  try{const s=await import('./foto.js?v=7');vis??=await s.visor($('stage'));await vis.abrir(atual,p.nome);if(n!==pedido){vis.ligar(false);return}$('foto').hidden=true;$('lado').hidden=false;pronto()}

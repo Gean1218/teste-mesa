@@ -41,6 +41,15 @@ export async function enviar(video) {
   return d.serialize;
 }
 
+// Fotos de varios angulos: a API pede de 20 a 300 imagens JPG ou PNG
+export async function enviarFotos(arquivos) {
+  const f = new FormData();
+  for (const [i, a] of arquivos.entries()) f.append('imagesFiles', await fs.openAsBlob(a, { type: 'image/jpeg' }), `foto-${String(i).padStart(3, '0')}.jpg`);
+  f.append('modelQuality', String(QUALIDADE[process.env.KIRI_QUALIDADE] ?? QUALIDADE.alta));
+  f.append('textureQuality', '0'); f.append('fileFormat', 'glb'); f.append('isMask', '1'); f.append('textureSmoothing', '0');
+  return (await chamar('/photo/image', { method: 'POST', body: f, tempo: 15 * 60000 })).serialize;
+}
+
 // Gaussian Splatting: em vez de casca de triângulos, milhões de pontos de cor (parece foto).
 // Sai um arquivo PLY especial. 1 crédito, igual à fotogrametria.
 export async function enviar3dgs(video) {

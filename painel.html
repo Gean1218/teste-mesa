@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Painel do restaurante</title><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d0f08);--ink:light-dark(#2e130a,#fff1e2);--soft:light-dark(#755a4a,#dcbda6);--pink:light-dark(#ffd98a,#5a3413);--cherry:light-dark(#b8240f,#ffa071);--on:light-dark(#fff,#2e130a);--line:light-dark(#f0dfc8,#5d3b22);--card:light-dark(#fffaf3,#2a170c);--ok:light-dark(#1d6b2c,#8fe0a0)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Figtree,system-ui,sans-serif}h1,h2,h3,p{margin:0}button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--cherry);outline-offset:3px}a{color:var(--cherry)}
+main{max-width:860px;margin:auto;padding:24px 16px 60px;display:grid;gap:24px}h1{font-size:30px;line-height:1.1;font-weight:800}h2{font-size:21px;font-weight:800}h3{font-size:19px;font-weight:800}.soft{color:var(--soft)}small{font-weight:400;color:var(--soft)}
+.topo{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}.aviso{background:var(--pink);border-radius:14px;padding:12px 16px;font-weight:600}
+form,.caixa{display:grid;gap:14px;border:2px solid var(--line);border-radius:18px;padding:18px}label{display:grid;gap:4px;font-weight:600}input,textarea,select{border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);width:100%;min-height:48px}textarea{min-height:70px;resize:vertical}input[type=range]{padding:0;border:0;accent-color:var(--cherry)}
+.duas{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;align-items:end}.botao{min-height:52px;border:0;border-radius:14px;background:var(--cherry);color:var(--on);font-weight:800;padding:0 20px}.botao:disabled,.leve:disabled{opacity:.6;cursor:default}
+.leve{display:inline-grid;place-items:center;min-height:46px;border:2px solid var(--line);border-radius:12px;background:none;font-weight:600;padding:0 14px;text-decoration:none;color:inherit}.acoes{display:flex;flex-wrap:wrap;gap:8px}progress{width:100%;height:12px;accent-color:var(--cherry)}
+#dentro{display:grid;gap:24px}#pratos{display:grid;gap:16px}.prato{display:grid;grid-template-columns:84px 1fr;gap:14px;border:2px solid var(--line);border-radius:18px;padding:14px;background:var(--card)}.prato>img,.sem{width:84px;height:84px;border-radius:12px;object-fit:cover;background:var(--pink)}.estado{font-weight:600}.ok{color:var(--ok)}.erro{color:var(--cherry)}.larga{grid-column:1/-1;display:grid;gap:14px}model-viewer{width:100%;height:300px;background:var(--pink);border-radius:14px;--poster-color:transparent}
+.modo{display:grid;gap:14px}#modos button{flex:1}#modos [aria-pressed=true]{background:var(--cherry);border-color:var(--cherry);color:var(--on)}details summary{font-weight:800;cursor:pointer}details ol{margin:10px 0 0;padding-left:22px;display:grid;gap:6px}
+</style></head><body><main>
+<header class="topo"><div><h1 id="titulo">Painel do restaurante</h1><p class="soft" id="sub">Envie um vídeo ou fotos do prato e ele vira realidade aumentada no cardápio.</p></div><button class="leve" id="sair" hidden>Sair</button></header>
+<p class="aviso" id="aviso" role="status" hidden></p>
+<form id="entrar" hidden><h2 id="t-entrar">Entrar</h2><label>E-mail<input name="email" type="email" autocomplete="username" required></label><label>Senha<input name="senha" type="password" autocomplete="current-password" minlength="8" required></label><button class="botao">Entrar</button><div class="acoes"><button type="button" class="leve" id="nova">Criar conta</button><button type="button" class="leve" id="esqueci">Esqueci a senha</button></div></form>
+<form id="senhanova" hidden><h2>Escolha uma senha nova</h2><label>Senha nova<input name="senha" type="password" autocomplete="new-password" minlength="8" required></label><button class="botao">Salvar senha</button></form>
+<form id="casa" hidden><h2>Qual é o nome do restaurante?</h2><label>Nome<input name="nome" maxlength="80" required></label><button class="botao">Continuar</button></form>
+<div id="dentro" hidden>
+<form id="form"><h2 id="t-form">Novo prato</h2>
+<div class="acoes" id="modos" role="group" aria-label="Como enviar"><button type="button" class="leve" data-m="video" aria-pressed="true">Vídeo</button><button type="button" class="leve" data-m="fotos" aria-pressed="false">Fotos de vários ângulos</button></div>
+<div class="modo" id="m-video"><details><summary>Como gravar para o prato sair fiel</summary><ol><li>Prato parado numa mesa fosca, com luz forte e espalhada. Sem flash.</li><li>Ande devagar em volta dele por 30 a 90 segundos. Não gire o prato.</li><li>Três voltas: de lado, na altura de 45° e de cima.</li><li>Prato inteiro na tela o tempo todo. Copo de vidro e brilho forte atrapalham.</li></ol></details>
+<label>Vídeo do prato<input type="file" name="video" accept="video/*"></label>
+<label>Foto do mesmo prato (opcional)<small>Deixa a cor do 3D mais fiel. Sem foto, a cor vem do vídeo.</small><input type="file" name="foto" accept="image/*"></label></div>
+<div class="modo" id="m-fotos" hidden><details open><summary>Como tirar as fotos</summary><ol><li>São de 20 a 150 fotos. Umas 40 já dão um bom resultado.</li><li>Prato parado, luz forte e espalhada, sem flash. Quem anda em volta é você.</li><li>Uma volta de lado, uma na altura de 45° e uma de cima: uma foto a cada passo curto.</li><li>Cada foto precisa mostrar boa parte do que aparece na anterior.</li><li>Sushi e detalhes pequenos: chegue perto, mas deixe o prato inteiro aparecer e a comida em foco.</li><li>Use as fotos originais da câmera. O WhatsApp diminui a qualidade.</li></ol></details>
+<label>Fotos do prato<small>A primeira vira a capa no cardápio.</small><input type="file" name="fotos" accept="image/*" multiple></label><p class="soft" id="conta"></p></div>
+<div class="duas"><label>Nome<input name="nome" maxlength="80" required placeholder="Ex.: X-burger"></label><label>Preço<input name="preco" maxlength="20" placeholder="R$ 0,00"></label><label>Largura real (cm)<input name="largura" inputmode="decimal" required placeholder="Ex.: 12"></label></div>
+<p class="soft">Meça com régua a parte mais larga, vista de cima. É essa medida que deixa o prato no tamanho real.</p>
+<label>Descrição<textarea name="descricao" maxlength="300"></textarea></label>
+<label>Este prato troca outro do cardápio?<select name="substitui"></select></label>
+<progress id="barra" max="1" value="0" hidden></progress><p id="msg" role="status" class="soft"></p><button class="botao" id="enviar">Enviar</button></form>
+<section style="display:grid;gap:14px"><div class="topo"><h2>Seus pratos</h2><a class="leve" id="ver" target="_blank" rel="noopener">Ver cardápio</a></div><p class="soft" id="vazio">Nenhum prato enviado ainda.</p><div id="pratos"></div></section></div>
+</main>
+<script>self.ModelViewerElement={meshoptDecoderLocation:new URL('meshopt-decoder.js',location.href).href}</script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
+<script type="module">
+import {URL_BANCO, CHAVE_PUBLICA, ligado, arquivo} from './nuvem.js?v=1';
+const $ = i => document.getElementById(i), esc = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), br = n => String(+n).replace('.', ',');
+const avisar = t => { $('aviso').textContent = t; $('aviso').hidden = !t; if (t) $('aviso').scrollIntoView({block: 'nearest'}); };
+const ESTADOS = {enviando: 'Envio não terminou', 'na fila': 'Na fila (começa em até 15 minutos)', conferindo: 'Conferindo o envio…', montando: 'Montando o 3D (costuma levar de 10 a 60 minutos)…', otimizando: 'Acertando tamanho e cor…', pronto: 'Pronto', falhou: 'Não deu certo'};
+const ERROS = [[/invalid login/i, 'E-mail ou senha incorretos.'], [/not confirmed/i, 'Confirme o e-mail primeiro: abra a mensagem que enviamos.'], [/already registered/i, 'Este e-mail já tem conta. Entre com ele.'], [/rate limit/i, 'Muitas tentativas. Espere um pouco.'], [/failed to fetch|network/i, 'Sem conexão com o banco. Confira a internet.'], [/row-level|permission denied/i, 'Você não tem acesso a isso.']];
+const humano = e => ERROS.find(([r]) => r.test(e.message))?.[1] ?? e.message, certo = ({data, error}) => { if (error) throw error; return data; };
+const PARTE = 40e6;
+if (!ligado) avisar('O painel ainda não está ligado ao banco de dados. Assim que ele for conectado, o envio de vídeo funciona aqui.');
+else {
+  const banco = supabase.createClient(URL_BANCO, CHAVE_PUBLICA); let casa = null, pratos = [], fixos = [], abertos = new Set(), apagar = null, timer = 0, enviando = false, ultimo = '';
+  const so = id => { for (const x of ['entrar', 'senhanova', 'casa', 'dentro']) $(x).hidden = x !== id; $('sair').hidden = id === 'entrar'; };
+  const tentar = f => async e => { e?.preventDefault?.(); const b = e?.submitter ?? e?.currentTarget; if (b) b.disabled = true; avisar(''); try { await f(e); } catch (x) { avisar(humano(x)); } if (b) b.disabled = false; };
+  $('entrar').onsubmit = tentar(async e => { const f = new FormData(e.target); certo(await banco.auth.signInWithPassword({email: f.get('email'), password: f.get('senha')})); e.target.reset(); await abrir(); });
+  $('nova').onclick = tentar(async () => { const f = $('entrar'); if (!f.reportValidity()) return; const d = new FormData(f), r = certo(await banco.auth.signUp({email: d.get('email'), password: d.get('senha'), options: {emailRedirectTo: location.origin + location.pathname}})); if (r.session) await abrir(); else avisar('Conta criada. Abra o e-mail que enviamos e toque no link para confirmar.'); });
+  $('esqueci').onclick = tentar(async () => { const m = $('entrar').email; if (!m.reportValidity()) return; certo(await banco.auth.resetPasswordForEmail(m.value, {redirectTo: location.origin + location.pathname})); avisar('Se esse e-mail tiver conta, enviamos um link para trocar a senha.'); });
+  $('senhanova').onsubmit = tentar(async e => { certo(await banco.auth.updateUser({password: new FormData(e.target).get('senha')})); await abrir(); avisar('Senha trocada.'); });
+  $('sair').onclick = tentar(async () => { clearTimeout(timer); await banco.auth.signOut(); so('entrar'); });
+  $('casa').onsubmit = tentar(async e => { certo(await banco.rpc('criar_restaurante', {nome_r: new FormData(e.target).get('nome')})); await abrir(); });
+  banco.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') setTimeout(() => so('senhanova')); });
+  async function abrir() {
+    const {data: {session}} = await banco.auth.getSession(); if (!session) return so('entrar');
+    const l = certo(await banco.from('restaurantes').select('*').order('criado')); if (!l.length) return so('casa'); casa = l[0]; so('dentro'); $('titulo').textContent = casa.nome; $('ver').href = './?r=' + casa.slug;
+    fixos = await fetch('dados/pratos.json').then(r => r.json()).catch(() => []); await carregar();
+  }
+  async function carregar() {
+    clearTimeout(timer); if ($('dentro').hidden) return;
+    try { const [p, r] = await Promise.all([banco.from('pratos').select('*').eq('restaurante', casa.id).order('criado', {ascending: false}), banco.from('restaurantes').select('creditos').eq('id', casa.id).single()]); pratos = certo(p); casa.creditos = certo(r).creditos; mostrar(); } catch (e) { avisar(humano(e)); }
+    timer = setTimeout(carregar, pratos.some(p => p.refazer || !['pronto', 'falhou', 'enviando'].includes(p.estado)) ? 8000 : 60000);
+  }
+  const opcoes = () => { const s = $('form').substitui, v = s.value; s.innerHTML = '<option value="">Não, é um prato novo</option>' + pratos.filter(p => p.modelo).map(p => `<option value="${p.id}">Trocar: ${esc(p.nome)}</option>`).join('') + fixos.map(p => `<option value="${esc(p.id)}">Trocar: ${esc(p.nome)} (demonstração)</option>`).join(''); s.value = v; };
+  function cartao(p) {
+    const ok = !!p.modelo, a = abertos.has(p.id), envio = p.estado === 'enviando';
+    return `<article class="prato" data-id="${p.id}">${p.capa ? `<img src="${esc(arquivo(p.capa))}?v=${p.versao}" alt="">` : '<div class="sem"></div>'}<div><h3>${esc(p.nome)}</h3><p class="estado ${p.estado === 'pronto' ? 'ok' : p.estado === 'falhou' ? 'erro' : ''}">${p.refazer ? 'Aplicando o ajuste (até 15 minutos)…' : p.estado === 'pronto' ? p.publicado ? 'No cardápio' : 'Pronto para testar. Ainda não está no cardápio' : envio && enviando === p.id ? 'Enviando…' : ESTADOS[p.estado]}</p>${p.erro ? `<p>${esc(p.erro)}</p>` : ''}<p class="soft">${br(p.largura)} cm de largura${p.altura ? `, ${br(p.altura)} cm de altura` : ''}</p></div>
+    <div class="larga"><div class="acoes">${ok ? `<button class="botao" data-a="${p.publicado ? 'tirar' : 'publicar'}">${p.publicado ? 'Tirar do cardápio' : p.substitui ? 'Publicar e trocar' : 'Publicar no cardápio'}</button><a class="leve" href="./?prova=${p.id}" target="_blank" rel="noopener">Testar na mesa</a><button class="leve" data-a="ajustar" aria-expanded="${a}">${a ? 'Fechar ajustes' : 'Ajustar'}</button>` : ''}${p.estado === 'falhou' && p.partes ? '<button class="leve" data-a="denovo">Tentar de novo</button>' : ''}${ok ? '<button class="leve" data-a="trocar">Trocar por outro vídeo ou fotos</button>' : ''}${enviando === p.id ? '' : `<button class="leve" data-a="apagar">${apagar === p.id ? 'Toque de novo para apagar' : 'Apagar'}</button>`}</div>
+    ${ok && a ? `<model-viewer src="${esc(arquivo(p.modelo))}" alt="${esc(p.nome)} em 3D" camera-controls touch-action="pan-y" shadow-intensity="1" tone-mapping="none" exposure="${p.luz ? 1 : 1.08}" environment-image="${p.luz ? `modelos/ambientes/${esc(p.luz)}.hdr` : 'neutral'}" camera-orbit="20deg 62deg 105%"></model-viewer>
+    <form data-f="textos" class="caixa"><div class="duas"><label>Nome<input name="nome" maxlength="80" required value="${esc(p.nome)}"></label><label>Preço<input name="preco" maxlength="20" value="${esc(p.preco)}"></label><label>Largura real (cm)<input name="largura" inputmode="decimal" required value="${br(p.largura)}"></label></div><label>Descrição<textarea name="descricao" maxlength="300">${esc(p.descricao)}</textarea></label><div class="duas"><label>Força da cor<input type="range" name="forca" min="0" max="1" step=".05" value="${+p.forca}"></label><label>Brilho<select name="brilho">${[['', 'Medir sozinho'], ['0.25', 'Seco'], ['0.5', 'Médio'], ['0.85', 'Molhado']].map(([v, t]) => `<option value="${v}" ${(p.brilho === null ? '' : String(+p.brilho)) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div><button class="botao">Salvar</button></form>
+    <p class="soft">Veio deitado ou virado? Gire até ficar em pé, com o lado mais bonito de frente.</p><div class="acoes"><button class="leve" data-a="girar" data-e="x" data-g="90">Girar para frente</button><button class="leve" data-a="girar" data-e="z" data-g="90">Girar de lado</button><button class="leve" data-a="girar" data-e="x" data-g="180">Desvirar</button><button class="leve" data-a="girar" data-e="y" data-g="90">Girar na mesa</button><button class="leve" data-a="espelhar">${p.espelhar ? 'Desfazer cópia' : 'Copiar a frente para trás'}</button><button class="leve" data-a="desfazer">Voltar ao original</button></div>` : ''}</div></article>`;
+  }
+  function mostrar() {
+    $('sub').textContent = casa.creditos ? `Você pode montar mais ${casa.creditos} ${casa.creditos === 1 ? 'prato' : 'pratos'}.` : 'Sem créditos para montar pratos. Peça a liberação ao administrador.'; $('vazio').hidden = pratos.length > 0; opcoes();
+    const h = pratos.map(cartao).join(''); if (h !== ultimo && !$('pratos').contains(document.activeElement?.closest?.('form'))) { ultimo = h; $('pratos').innerHTML = h; }
+  }
+  const mudar = async (id, c) => certo(await banco.from('pratos').update(c).eq('id', id).select('id').single());
+  const medida = v => { const n = Number(String(v).replace(',', '.')); if (!(n >= 3 && n <= 80)) throw Error('A largura precisa estar entre 3 e 80 cm.'); return Math.round(n * 10) / 10; };
+  $('pratos').onclick = async e => {
+    const b = e.target.closest('button[data-a]'); if (!b) return; const id = b.closest('.prato').dataset.id, p = pratos.find(x => x.id === id), a = b.dataset.a; avisar('');
+    if (a === 'ajustar') { abertos.has(id) ? abertos.delete(id) : abertos.add(id); return mostrar(); }
+    if (a === 'trocar') { const f = $('form'); f.nome.value = p.nome; f.preco.value = p.preco; f.largura.value = br(p.largura); f.descricao.value = p.descricao; f.substitui.value = id; $('t-form').textContent = 'Trocar ' + p.nome; f.scrollIntoView({behavior: 'smooth'}); return; }
+    if (a === 'apagar' && apagar !== id) { apagar = id; mostrar(); setTimeout(() => { if (apagar === id) { apagar = null; mostrar(); } }, 4000); return; }
+    b.disabled = true; ultimo = '';
+    try {
+      if (a === 'apagar') { certo(await banco.from('pratos').delete().eq('id', id)); apagar = null; }
+      else if (a === 'publicar' || a === 'tirar') { certo(await banco.rpc('publicar_prato', {p: id, no_ar: a === 'publicar'})); avisar(a === 'publicar' ? 'No ar. Abra o cardápio para conferir.' : 'Saiu do cardápio.'); }
+      else if (a === 'denovo') certo(await banco.rpc('enviar_prato', {p: id, n_partes: p.partes, foto: p.tem_foto, modo_envio: p.modo}));
+      else if (a === 'girar') await mudar(id, {giros: [...p.giros, [b.dataset.e, +b.dataset.g]].slice(-12)});
+      else if (a === 'espelhar') await mudar(id, {espelhar: p.espelhar ? null : 'z+'});
+      else if (a === 'desfazer') await mudar(id, {giros: [], espelhar: null});
+    } catch (x) { avisar(humano(x)); } carregar();
+  };
+  $('pratos').onsubmit = async e => { e.preventDefault(); const id = e.target.closest('.prato').dataset.id, f = new FormData(e.target); document.activeElement?.blur(); try { await mudar(id, {nome: f.get('nome').trim(), preco: f.get('preco').trim(), descricao: f.get('descricao').trim(), largura: medida(f.get('largura')), forca: +f.get('forca'), brilho: f.get('brilho') ? +f.get('brilho') : null}); avisar('Salvo.'); } catch (x) { avisar(humano(x)); } ultimo = ''; carregar(); };
+  // um pedaço por vez, com nova tentativa se a internet cair
+  async function mandar(caminho, corpo, tipo, anda) {
+    for (let t = 0; ; t++) { const {data: {session}} = await banco.auth.getSession(); if (!session) throw Error('Sua sessão acabou. Entre de novo.');
+      try { return await new Promise((ok, nao) => { const x = new XMLHttpRequest(); x.open('POST', `${URL_BANCO}/storage/v1/object/videos/${caminho}`); x.setRequestHeader('apikey', CHAVE_PUBLICA); x.setRequestHeader('Authorization', 'Bearer ' + session.access_token); x.setRequestHeader('x-upsert', 'true'); x.setRequestHeader('Content-Type', tipo || 'application/octet-stream'); x.upload.onprogress = e => anda?.(e.loaded); x.onload = () => { if (x.status < 300) return ok(); let m = ''; try { m = JSON.parse(x.responseText).message; } catch {} nao(Object.assign(Error(m || 'O envio foi recusado (' + x.status + ').'), {fim: x.status < 500})); }; x.onerror = () => nao(Error('A conexão caiu no meio do envio. Tente de novo.')); x.send(corpo); }); }
+      catch (e) { if (e.fim || t >= 3) throw e; $('msg').textContent = 'A internet falhou. Tentando de novo…'; await new Promise(r => setTimeout(r, 2000 * (t + 1))); } }
+  }
+  const segundos = v => new Promise(ok => { const e = document.createElement('video'), u = URL.createObjectURL(v), fim = s => { URL.revokeObjectURL(u); ok(s); }; e.preload = 'metadata'; e.onloadedmetadata = () => fim(e.duration); e.onerror = () => fim(null); setTimeout(() => fim(null), 6000); e.src = u; });
+  let tela = null, modo = 'video', fotos = [];
+  $('modos').onclick = e => { const b = e.target.closest('button'); if (!b) return; modo = b.dataset.m; for (const x of $('modos').children) x.setAttribute('aria-pressed', x === b); $('m-video').hidden = modo !== 'video'; $('m-fotos').hidden = modo !== 'fotos'; };
+  // da para escolher em mais de uma vez: as fotos vao somando
+  const contar = () => { const n = fotos.length; $('conta').textContent = !n ? '' : `${n} ${n === 1 ? 'foto escolhida' : 'fotos escolhidas'}. ` + (n < 20 ? `Faltam ${20 - n} para o mínimo de 20.` : n > 150 ? 'O máximo é 150.' : n < 35 ? 'Já dá para enviar. Com 40 ou mais fica melhor.' : 'Ótimo.'); if (n) { const b = document.createElement('button'); b.type = 'button'; b.className = 'leve'; b.textContent = 'Limpar fotos'; b.onclick = () => { fotos = []; contar(); }; $('conta').append(' ', b); } };
+  $('form').fotos.onchange = e => { const ja = new Set(fotos.map(f => f.name + f.size + f.lastModified)); for (const f of e.target.files) if (!ja.has(f.name + f.size + f.lastModified)) fotos.push(f); e.target.value = ''; $('msg').textContent = ''; contar(); };
+  // JPG com no maximo 3000 px: sobe mais rapido e aceita as fotos HEIC do iPhone
+  async function jpg(f, i) {
+    let img; try { img = await createImageBitmap(f, {imageOrientation: 'from-image'}); } catch { throw Error(`A foto ${i + 1} (${f.name}) não abriu. Troque por JPG ou PNG.`); }
+    if (Math.min(img.width, img.height) < 700) throw Error(`A foto ${i + 1} (${f.name}) é pequena demais. Use a foto original da câmera, não a recebida pelo WhatsApp.`);
+    const k = Math.min(1, 3000 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); img.close(); const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .92)); c.width = c.height = 0; return b;
+  }
+  $('form').onsubmit = async e => {
+    e.preventDefault(); const f = e.target, d = new FormData(f), v = d.get('video'), foto = d.get('foto'); avisar(''); $('enviar').disabled = true; let id = null;
+    try {
+      const largura = medida(d.get('largura')), lf = modo === 'fotos'; if (!casa.creditos) throw Error('Sem créditos para montar pratos. Peça a liberação ao administrador.'); if (lf) { if (fotos.length < 20) throw Error(`Escolha pelo menos 20 fotos. Faltam ${20 - fotos.length}.`); if (fotos.length > 150) throw Error('São no máximo 150 fotos.'); } else if (!v?.size) throw Error('Escolha o vídeo do prato.');
+      if (!lf && v.size > PARTE * 12) throw Error('O vídeo passa de 480 MB. Grave em 1080p, com até 90 segundos.');
+      const s = lf ? null : await segundos(v); if (s && s < 10) throw Error('O vídeo tem menos de 10 segundos. Dê pelo menos uma volta inteira no prato.'); if (s > 185) throw Error('O vídeo passa de 3 minutos. Grave de 30 a 90 segundos.');
+      id = crypto.randomUUID(); certo(await banco.from('pratos').insert({id, restaurante: casa.id, nome: d.get('nome').trim(), preco: d.get('preco').trim(), descricao: d.get('descricao').trim(), largura, substitui: d.get('substitui') || null}));
+      enviando = id; try { tela = await navigator.wakeLock?.request('screen'); } catch {} $('barra').hidden = false; const n = lf ? fotos.length : Math.ceil(v.size / PARTE), base = `${casa.id}/${id}`;
+      if (lf) { let i = 0, prontas = 0; const um = async () => { while (i < n) { const k = i++; await mandar(`${base}/foto-${String(k).padStart(3, '0')}.jpg`, await jpg(fotos[k], k), 'image/jpeg'); $('barra').value = ++prontas / n; $('msg').textContent = `Enviando as fotos: ${prontas} de ${n}. Não feche esta página.`; } }; await Promise.all([um(), um(), um()]); }
+      else for (let i = 0; i < n; i++) await mandar(`${base}/video-${String(i).padStart(2, '0')}`, v.slice(i * PARTE, (i + 1) * PARTE), 'application/octet-stream', b => { const q = Math.min(1, (i * PARTE + b) / v.size); $('barra').value = q; $('msg').textContent = `Enviando o vídeo: ${Math.round(q * 100)}%. Não feche esta página.`; });
+      const extra = !lf && foto?.size > 0; if (extra) await mandar(`${base}/foto`, foto, foto.type); certo(await banco.rpc('enviar_prato', {p: id, n_partes: n, foto: extra, modo_envio: modo}));
+      $('msg').textContent = 'Recebido. Pode fechar esta página: a montagem continua sozinha.'; f.reset(); fotos = []; contar(); $('t-form').textContent = 'Novo prato';
+    } catch (x) { $('msg').textContent = humano(x); if (id) await banco.from('pratos').delete().eq('id', id).eq('estado', 'enviando'); }
+    enviando = false; tela?.release?.(); tela = null; $('barra').hidden = true; $('enviar').disabled = false; ultimo = ''; carregar();
+  };
+  addEventListener('beforeunload', e => { if (enviando) e.preventDefault(); });
+  if (!/type=recovery/.test(location.hash)) abrir().catch(e => { so('entrar'); avisar(humano(e)); });
+}
+</script></body></html>

@@ -18,7 +18,22 @@ Como o cliente vê o prato:
 - **iPhone (Safari)**: AR Quick Look. Nos pratos enviados, o `<model-viewer>` gera o USDZ na hora a partir do GLB.
 - **Outros aparelhos**: modo simples, com a câmera ao fundo.
 
-## Rodar
+## Painel online (Supabase + KIRI + GitHub Actions)
+
+O restaurante entra em `painel.html`, envia um **vídeo** ou de **20 a 150 fotos de vários ângulos**, e o prato fica pronto sozinho.
+
+```
+painel.html → Supabase (login, banco, arquivos) → GitHub Actions (servidor/nuvem.mjs, a cada 10 min)
+  → KIRI Engine → tamanho real, cor e brilho → Supabase → "Testar na mesa" → "Publicar" → index.html
+```
+
+- Banco: `banco/banco.sql` (já aplicado no projeto `cardapio-3d`). Endereço e chave **pública** em `nuvem.js`.
+- Segredos do GitHub (Settings → Secrets and variables → Actions): `SUPABASE_SECRET_KEY` e `KIRI_API_KEY`. Nunca no código.
+- Cada envio gasta 1 crédito do restaurante. Conta nova começa com 0: libere em `restaurantes.creditos` no Supabase.
+- O vídeo e as fotos são apagados depois da montagem. O modelo bruto fica guardado para refazer ajustes.
+- `?r=slug` mostra o cardápio de um restaurante. `?prova=código` abre um prato antes de publicar.
+
+## Rodar no computador
 
 ```sh
 cd servidor
