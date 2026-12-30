@@ -1,0 +1,22 @@
+{
+  "name": "teste-mesa-servidor",
+  "private": true,
+  "type": "module",
+  "description": "Recebe o vídeo do prato, gera o modelo 3D e prepara para realidade aumentada",
+  "scripts": {
+    "start": "node servidor.mjs",
+    "otimizar": "node otimizar.mjs",
+    "test": "node --test testes/"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "fflate": "0.8.4",
+    "meshoptimizer": "1.3.0",
+    "sharp": "0.35.6"
+  }
+}

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Enviar prato</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d0f08);--ink:light-dark(#2e130a,#fff1e2);--soft:light-dark(#755a4a,#dcbda6);--pink:light-dark(#ffd98a,#5a3413);--cherry:light-dark(#b8240f,#ffa071);--on:light-dark(#fff,#2e130a);--line:light-dark(#f0dfc8,#5d3b22);--card:light-dark(#fffaf3,#2a170c);--ok:light-dark(#1d6b2c,#8fe0a0)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Figtree,system-ui,sans-serif}
+h1,h2,h3,p{margin:0}button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--cherry);outline-offset:3px}
+main{max-width:920px;margin:auto;padding:28px 16px 60px;display:grid;gap:28px}
+h1{font-size:32px;line-height:1.1;font-weight:800}h2{font-size:22px;font-weight:800}.soft{color:var(--soft)}
+.aviso{background:var(--pink);border-radius:14px;padding:12px 16px;font-weight:600}
+details{border:2px solid var(--line);border-radius:16px;padding:12px 16px}summary{font-weight:800;cursor:pointer}details ol{margin:10px 0 0;padding-left:22px;display:grid;gap:6px}
+form{display:grid;gap:14px;border:2px solid var(--line);border-radius:18px;padding:18px}
+label{display:grid;gap:4px;font-weight:600}label small{font-weight:400;color:var(--soft)}
+input,textarea{border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);width:100%}textarea{min-height:70px;resize:vertical}
+.duas{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.botao{min-height:52px;border:0;border-radius:14px;background:var(--cherry);color:var(--on);font-weight:800;padding:0 20px}.botao:disabled{opacity:.6;cursor:default}
+.leve{min-height:44px;border:2px solid var(--line);border-radius:12px;background:none;font-weight:600;padding:0 14px}
+progress{width:100%;height:12px;accent-color:var(--cherry)}
+#pratos{display:grid;gap:16px}
+.prato{display:grid;grid-template-columns:96px 1fr;gap:14px;border:2px solid var(--line);border-radius:18px;padding:14px;background:var(--card)}
+.prato>img,.prato>.sem{width:96px;height:96px;border-radius:12px;object-fit:cover;background:var(--pink)}
+.prato h3{font-size:19px;font-weight:800}.estado{font-weight:600}.estado.ok{color:var(--ok)}.estado.erro{color:var(--cherry)}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ver{grid-column:1/-1;display:grid;gap:10px}
+model-viewer{width:100%;height:320px;background:var(--pink);border-radius:14px;--poster-color:transparent}
+.tam{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.tam label{width:140px}
+@media(max-width:520px){.prato{grid-template-columns:64px 1fr}.prato>img,.prato>.sem{width:64px;height:64px}}
+</style></head><body>
+<main>
+<header style="display:grid;gap:6px"><h1>Enviar prato</h1><p class="soft">Grave um vídeo dando a volta no prato. O sistema monta o prato em 3D, no tamanho real, para o cliente ver na mesa pela câmera.</p></header>
+<p class="aviso" id="aviso" hidden></p>
+<p class="soft" id="creditos" hidden></p>
+
+<details><summary>Como gravar para o prato sair fiel</summary><ol>
+<li>Prato em cima de uma mesa lisa e fosca. Deixe espaço livre em volta.</li>
+<li>Luz forte e espalhada: perto da janela ou com luz branca de teto. Sem sol direto e sem flash.</li>
+<li>Grave de 30 a 90 segundos, em 1080p ou 4K, segurando o celular firme.</li>
+<li>Dê três voltas devagar: uma mais baixa, de lado; uma na altura de 45°; uma de cima.</li>
+<li>Mantenha o prato inteiro na tela o tempo todo. Ninguém mexe no prato nem passa na frente.</li>
+<li>Evite molho muito brilhante ou copo de vidro: brilho e transparência confundem o 3D.</li>
+</ol></details>
+
+<form id="form">
+<h2>Novo prato</h2>
+<label>Vídeo do prato<input type="file" name="video" accept="video/*" capture="environment" required></label>
+<div class="duas">
+<label>Nome<input name="nome" maxlength="80" required placeholder="Ex.: Parmegiana"></label>
+<label>Preço<input name="preco" maxlength="20" placeholder="R$ 0,00"></label>
+<label>Largura do prato (cm)<small>A maior medida vista de cima. Deixa o prato no tamanho real.</small><input name="largura" inputmode="decimal" required placeholder="Ex.: 26"></label>
+</div>
+<label>Descrição<textarea name="desc" maxlength="300"></textarea></label>
+<progress id="barra" max="1" value="0" hidden></progress>
+<p id="msg" role="status" class="soft"></p>
+<button class="botao" id="enviar">Enviar vídeo</button>
+</form>
+
+<section style="display:grid;gap:14px"><h2>Pratos enviados</h2><p class="soft" id="vazio">Nenhum prato enviado ainda.</p><div id="pratos"></div></section>
+</main>
+<script>self.ModelViewerElement={meshoptDecoderLocation:new URL('meshopt-decoder.js',location.href).href}</script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ESTADOS={'na fila':'Na fila','conferindo':'Conferindo o vídeo…','enviando':'Enviando para a montagem 3D…','montando':'Montando o 3D (leva de 10 a 60 minutos)…','baixando':'Baixando o modelo…','otimizando':'Ajustando o tamanho e deixando leve…','pronto':'Pronto no cardápio','falhou':'Não deu certo'};
+const pedir=async(url,op={})=>{const r=await fetch(url,{...op,headers:{'X-Mesa':'painel','Content-Type':'application/json',...op.headers}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.erro||'Erro '+r.status);return d};
+let pratos=[],abertos=new Set(),apagar=null,timer=null;
+
+pedir('/api/motor').then(m=>{const t=[];if(m.simulado)t.push('Modo simulação: sem chave do KIRI Engine, todo prato vira o açaí de exemplo. Veja o README para ligar a montagem 3D de verdade.');if(m.creditos!==null&&m.creditos!==undefined){$('creditos').textContent=`Créditos do KIRI Engine: ${m.creditos} (1 por prato)`;$('creditos').hidden=false}if(!m.ffmpeg)t.push('O ffmpeg não está instalado: o vídeo vai sem conferência e sem foto de capa.');$('aviso').textContent=t.join(' ');$('aviso').hidden=!t.length}).catch(()=>{$('aviso').textContent='O servidor não respondeu. Abra este painel pelo endereço que aparece ao rodar npm start.';$('aviso').hidden=false});
+
+$('form').onsubmit=e=>{
+ e.preventDefault();const f=new FormData(e.target),v=f.get('video');
+ if(!v?.size)return $('msg').textContent='Escolha o vídeo.';
+ const q=new URLSearchParams({nome:f.get('nome'),preco:f.get('preco'),largura:f.get('largura'),desc:f.get('desc')});
+ const x=new XMLHttpRequest();x.open('POST','/api/pratos?'+q);x.setRequestHeader('X-Mesa','painel');x.setRequestHeader('Content-Type',v.type||'video/mp4');
+ $('enviar').disabled=true;$('barra').hidden=false;$('msg').textContent='Enviando o vídeo…';
+ x.upload.onprogress=p=>{if(p.lengthComputable)$('barra').value=p.loaded/p.total};
+ x.onload=()=>{let d={};try{d=JSON.parse(x.responseText)}catch{}$('enviar').disabled=false;$('barra').hidden=true;
+  if(x.status>=300)return $('msg').textContent=d.erro||'Não consegui enviar.';
+  $('msg').textContent='Vídeo recebido. Você pode fechar esta página: a montagem continua no servidor.';e.target.reset();carregar()};
+ x.onerror=()=>{$('enviar').disabled=false;$('barra').hidden=true;$('msg').textContent='A conexão caiu no meio do envio. Tente de novo.'};
+ x.send(v);
+};
+
+function cartao(p){
+ const ok=p.estado==='pronto',erro=p.estado==='falhou',modelo=ok?`${p.modelo}?v=${p.versao}`:'';
+ return `<article class="prato" data-id="${p.id}">${p.capa?`<img src="${esc(p.capa)}" alt="">`:'<div class="sem"></div>'}
+ <div><h3>${esc(p.nome)}${p.simulado?' <small class="soft">(simulação)</small>':''}</h3>
+ <p class="estado ${ok?'ok':erro?'erro':''}">${ESTADOS[p.estado]||esc(p.estado)}</p>
+ ${erro?`<p>${esc(p.erro)}</p>`:''}${ok?`<p class="soft">${String(p.largura).replace('.',',')} cm de largura, ${String(p.altura).replace('.',',')} cm de altura • ${(p.bytes/1048576).toFixed(1).replace('.',',')} MB</p>`:''}
+ <div class="acoes">${ok?`<button class="leve" data-a="ver">${abertos.has(p.id)?'Fechar ajuste':'Conferir e ajustar'}</button>`:''}${erro?'<button class="leve" data-a="tentar">Tentar de novo</button>':''}
+ <button class="leve" data-a="apagar">${apagar===p.id?'Toque de novo para apagar':'Apagar'}</button></div></div>
+ ${ok&&abertos.has(p.id)?`<div class="ver"><model-viewer src="${esc(modelo)}" alt="${esc(p.nome)} em 3D" camera-controls touch-action="pan-y" shadow-intensity="1" tone-mapping="none" exposure="1.08" environment-image="neutral" camera-orbit="20deg 62deg 105%"></model-viewer>
+ <p class="soft">O prato tem que ficar em pé e apoiado na mesa. Se veio deitado ou de cabeça para baixo, gire. Use "Girar na mesa" até o lado mais bonito ficar de frente: é ele que o cliente vê primeiro.</p>
+ <div class="acoes"><button class="leve" data-a="girar" data-e="x" data-g="90">Girar para frente</button><button class="leve" data-a="girar" data-e="z" data-g="90">Girar de lado</button><button class="leve" data-a="girar" data-e="x" data-g="180">Desvirar</button><button class="leve" data-a="girar" data-e="y" data-g="90">Girar na mesa (escolher a frente)</button><button class="leve" data-a="desfazer">Voltar ao original</button></div>
+ <p class="soft">Um lado saiu torto ou com buraco? Deixe o lado bom de frente (com "Girar na mesa") e copie ele para trás. Funciona bem em prato quase simétrico: hambúrguer, bolo, pizza.</p>
+ <div class="acoes"><button class="leve" data-a="espelhar" data-l="z+" aria-pressed="${p.espelhar==='z+'}">${p.espelhar?'Frente copiada para trás':'Copiar a frente para trás'}</button>${p.espelhar?'<button class="leve" data-a="espelhar" data-l="">Desfazer cópia</button>':''}</div>
+ <div class="tam"><label>Largura (cm)<input value="${String(p.largura).replace('.',',')}" inputmode="decimal" data-l></label><button class="leve" data-a="largura">Salvar largura</button></div></div>`:''}
+ </article>`;
+}
+
+function mostrar(){
+ $('vazio').hidden=pratos.length>0;
+ // não redesenha o visor 3D que está aberto se nada mudou nele
+ const html=pratos.map(cartao);
+ if(html.join('')!==$('pratos').dataset.html){$('pratos').innerHTML=html.join('');$('pratos').dataset.html=html.join('')}
+ clearTimeout(timer);if(pratos.some(p=>!['pronto','falhou'].includes(p.estado)))timer=setTimeout(carregar,4000);
+}
+async function carregar(){try{pratos=await pedir('/api/pratos');mostrar()}catch(e){$('msg').textContent=e.message}}
+
+$('pratos').onclick=async e=>{
+ const b=e.target.closest('button[data-a]');if(!b)return;const c=b.closest('.prato'),id=c.dataset.id,a=b.dataset.a;
+ if(a==='ver'){abertos.has(id)?abertos.delete(id):abertos.add(id);return mostrar()}
+ if(a==='apagar'&&apagar!==id){apagar=id;mostrar();setTimeout(()=>{if(apagar===id){apagar=null;mostrar()}},4000);return}
+ b.disabled=true;
+ try{
+  if(a==='apagar'){await pedir('/api/pratos/'+id,{method:'DELETE'});apagar=null}
+  else if(a==='tentar')await pedir(`/api/pratos/${id}/tentar`,{method:'POST'});
+  else{b.textContent='Ajustando…';const corpo=a==='girar'?{girar:{eixo:b.dataset.e,graus:+b.dataset.g}}:a==='desfazer'?{desfazer:true}:a==='espelhar'?{espelhar:b.dataset.l||null}:{largura:c.querySelector('input[data-l]').value};await pedir(`/api/pratos/${id}/ajustar`,{method:'POST',body:JSON.stringify(corpo)})}
+ }catch(err){alert(err.message)}
+ carregar();
+};
+carregar();
+}
+</script></body></html>

@@ -1,9 +1,10 @@
 // Coloca o prato na mesa em tamanho real (WebXR, Chrome no Android)
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const LIMITE_CHAO = 0.85; // metros entre o celular e a superficie; acima disso deve ser o chao
-const loader = new GLTFLoader(), cache = {};
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), cache = {}; // modelos comprimidos com Meshopt
 const ehFoto = url => url.includes('.foto');
 export const carregar = url => cache[url] ??= ehFoto(url) ? import('./foto.js?v=7').then(f => f.montar(url)) : loader.loadAsync(url).then(g => g.scene);
 export const ehChao = queda => queda > LIMITE_CHAO;

@@ -1,0 +1,10 @@
+import fs from 'fs';import path from 'path';import {createRequire} from 'module';import {pathToFileURL} from 'url';
+const [,,S,raiz,saida]=process.argv,srv=raiz+'/servidor/',req=createRequire(srv+'x.js');
+const {Document,NodeIO}=await import(pathToFileURL(req.resolve('@gltf-transform/core')));const {preparar}=await import(pathToFileURL(srv+'modelo.mjs'));
+const ms=JSON.parse(fs.readFileSync(S+'/m.json')),d=new Document(),b=d.createBuffer(),cena=d.createScene('prato');
+const tx=[['pizza','tex2.jpg','image/jpeg'],['forma','forma.png','image/png']];
+ms.forEach((m,k)=>{const A=(t,x)=>d.createAccessor().setType(t).setArray(x).setBuffer(b);
+const t=d.createTexture(tx[k][0]).setImage(fs.readFileSync(S+'/'+tx[k][1])).setMimeType(tx[k][2]);
+const mat=d.createMaterial(tx[k][0]).setBaseColorTexture(t).setMetallicFactor(0).setRoughnessFactor(.85).setDoubleSided(true);
+cena.addChild(d.createNode(tx[k][0]).setMesh(d.createMesh(tx[k][0]).addPrimitive(d.createPrimitive().setAttribute('POSITION',A('VEC3',new Float32Array(m.p))).setAttribute('NORMAL',A('VEC3',new Float32Array(m.n))).setAttribute('TEXCOORD_0',A('VEC2',new Float32Array(m.u))).setIndices(A('SCALAR',new Uint32Array(m.i))).setMaterial(mat))))});
+await new NodeIO().write(saida,d);const r=await preparar(fs.readFileSync(saida),{largura:.41,semLuz:true});fs.writeFileSync(raiz+'/modelos/teste-pizza.glb',r.glb);console.log(r.medidas,r.triangulos,r.glb.length);

@@ -1,0 +1,50 @@
+[
+ {
+  "id": "f65d1e62e840",
+  "nome": "Pizza da casa",
+  "preco": "",
+  "desc": "Mussarela, calabresa, bacon, presunto, ovo, cebola e azeitona.",
+  "largura": 41,
+  "giros": [],
+  "estado": "pronto",
+  "simulado": false,
+  "criado": 1798593393815,
+  "atualizado": 1798597354119,
+  "erro": null,
+  "capa": "modelos/enviados/f65d1e62e840.jpg",
+  "tarefa": "16690ddfc136464699e9c30840997d14",
+  "enviado": 1798593409808,
+  "modelo": "modelos/enviados/f65d1e62e840.glb",
+  "versao": 4,
+  "altura": 3.9,
+  "bytes": 2033816,
+  "triangulos": 47030
+ },
+ {
+  "id": "d0be093f0454",
+  "nome": "Cheeseburger artesanal",
+  "preco": "R$ 39,00",
+  "desc": "Duas carnes, cheddar, bacon, alface, tomate e molho da casa.",
+  "largura": 13,
+  "giros": [
+   [
+    "y",
+    -90
+   ]
+  ],
+  "estado": "pronto",
+  "simulado": false,
+  "criado": 1798502675699,
+  "atualizado": 1798503732716,
+  "erro": null,
+  "capa": "modelos/enviados/d0be093f0454.jpg",
+  "tarefa": "700b1c02c8bd47bc9197d0803ead9140",
+  "enviado": 1798502688247,
+  "modelo": "modelos/enviados/d0be093f0454.glb",
+  "versao": 5,
+  "altura": 10.1,
+  "bytes": 479200,
+  "triangulos": 15486,
+  "espelhar": "z+"
+ }
+]
