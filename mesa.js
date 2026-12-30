@@ -3,7 +3,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-const LIMITE_CHAO = 0.85; // metros entre o celular e a superficie; acima disso deve ser o chao
+const LIMITE_CHAO = 1.05; // metros entre o celular e a superficie; acima disso deve ser o chao
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), cache = {}; // modelos comprimidos com Meshopt
 const ehFoto = url => url.includes('.foto');
 export const carregar = url => cache[url] ??= ehFoto(url) ? import('./foto.js?v=7').then(f => f.montar(url)) : loader.loadAsync(url).then(g => g.scene);
@@ -24,8 +24,8 @@ function preparar() {
 // ui: {raiz, msg, botao}. Resolve quando a pessoa fecha.
 export async function abrir(url, ui) {
   preparar();
-  const s = await navigator.xr.requestSession('immersive-ar', {requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay', 'anchors'], domOverlay: {root: ui.raiz}});
-  let fonte = null, fixo = false, mesa = false, inicio = 0, alturas = [], pos = new T.Vector3(), fim = false, girando = null, ultimo = '', fontePonto = null, prender = false, preso = null, ancora = null, desvio = null, yawAncora = 0, geracao = 0, jaMudou = false, estavel = 0, antes = 0;
+  const s = await navigator.xr.requestSession('immersive-ar', {requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay', 'anchors', 'depth-sensing'], domOverlay: {root: ui.raiz}, depthSensing: {usagePreference: ['cpu-optimized'], dataFormatPreference: ['luminance-alpha', 'float32', 'unsigned-short']}});
+  let fonte = null, fixo = false, mesa = false, inicio = 0, alturas = [], pos = new T.Vector3(), fim = false, girando = null, ultimo = '', fontePonto = null, prender = false, preso = null, ancora = null, desvio = null, yawAncora = 0, geracao = 0, jaMudou = false, qual = 0, fixoEm = 0, provas = [], destino = null, chao = null;
   const diz = t => { if (t !== ultimo) ui.msg.textContent = ultimo = t; };
   const estado = () => { ui.botao.textContent = fixo ? 'Mudar de lugar' : mesa ? 'Colocar aqui' : 'É aqui mesmo'; };
   const toque = e => { if (e.target.closest('button') || !fixo) return; girando = inicioToque = e.clientX; };
@@ -36,9 +36,9 @@ export async function abrir(url, ui) {
   const semToqueDuplo = e => e.preventDefault(); ui.raiz.addEventListener('beforexrselect', semToqueDuplo);
   ui.botao.hidden = true; const solta1 = () => { try { ancora?.delete(); } catch (e) {} ancora = null; desvio = null; preso = null; prender = false; geracao++; };
   // ao fixar, o quadro seguinte cria uma ancora: o ARCore passa a corrigir a posicao do prato junto com a da mesa
-  const fixar = sim => { solta1(); fixo = sim; prender = sim; anel.visible = !fixo; alturas = []; estavel = 0; estado(); diz(fixo ? ehFoto(url) ? 'Tamanho real. Olhe de frente e depois de cima.' : 'Prato em tamanho real. Ande em volta ou arraste para girar.' : 'Aponte para o lugar onde quer o prato.'); };
-  ui.botao.onclick = () => { jaMudou = true; fixar(!fixo); };
-  diz('Mova o celular devagar sobre a mesa.');
+  const fixar = sim => { solta1(); fixo = sim; prender = sim; anel.visible = !fixo; alturas = []; provas = []; destino = null; estado(); diz(fixo ? ehFoto(url) ? 'Tamanho real. Olhe de frente e depois de cima.' : 'Prato em tamanho real. Ande em volta ou arraste para girar.' : 'Aponte para o lugar onde quer o prato.'); };
+  ui.botao.onclick = () => { jaMudou = true; fixar(!fixo); fixoEm = performance.now(); };
+  diz('Aponte para a mesa.');
   const pronto = new Promise(ok => s.addEventListener('end', () => { fim = true; r.setAnimationLoop(null); fonte?.cancel?.(); fontePonto?.cancel?.(); solta1(); ui.aoFechar?.(prato, cena); base.visible = false; for (const [n, f] of [['pointerdown', toque], ['pointermove', move], ['pointerup', solta], ['pointercancel', solta], ['beforexrselect', semToqueDuplo]]) ui.raiz.removeEventListener(n, f); ok(); }));
   try {
     await r.xr.setSession(s);
@@ -51,29 +51,47 @@ export async function abrir(url, ui) {
     const cx = foto ? null : new T.Box3().setFromObject(prato).getSize(new T.Vector3()), d = ui.largura ? ui.largura : foto ? prato.userData.largura : Math.max(cx.x, cx.z); sombra.visible = !foto; sombra.scale.setScalar(d * 1.45); sombra.position.y = .001; anel.scale.setScalar(d * 1.12); anel.position.y = .002; anel.visible = true; base.scale.setScalar(1); 
   } catch (e) { if (!fim) await s.end().catch(() => {}); throw e; }
   const m = new T.Matrix4(), q = new T.Quaternion(), e3 = new T.Vector3(), cima = new T.Vector3(), olhoPos = new T.Vector3(), vistaDe = new T.Vector3(), am = new T.Matrix4(), alvo = new T.Vector3();
-  const yawDe = x => Math.atan2(-x.elements[2], x.elements[0]);
+  const yawDe = x => Math.atan2(-x.elements[2], x.elements[0]), frente = new T.Vector3(), sai = new T.Vector3(), proj = new T.Matrix4(), queda = y => olhoPos.y - y;
+  // Superficie na mira. qual: 3 = plano reconhecido, 2 = distancia medida (mesa lisa, vidro fosco, madeira sem desenho), 1 = estimativa
+  function superficie(quadro, ref, v, t) {
+    let plano = null, medida = null;
+    for (const f of [fonte, fontePonto]) if (f) for (const h of quadro.getHitTestResults(f)) {
+      const p = h.getPose(ref); if (!p) continue; m.fromArray(p.transform.matrix); m.decompose(pos, q, e3); cima.set(0, 1, 0).applyQuaternion(q); if (cima.y < .8 || queda(pos.y) < .08) continue;
+      if (f === fontePonto) { if (!ehChao(queda(pos.y)) && !medida) medida = {pos: pos.clone(), qual: 2}; }
+      else if (ehChao(queda(pos.y))) chao = pos.y; else if (!plano || pos.y > plano.pos.y) plano = {pos: pos.clone(), qual: 3, toque: h};
+    }
+    if (plano) return plano;
+    // sensor de profundidade: 5 pontos em volta da mira precisam formar uma superficie deitada
+    const vista = v.views[0]; let d = null; if (s.depthUsage === 'cpu-optimized') try { d = quadro.getDepthInformation(vista); } catch (e) {}
+    if (d) {
+      proj.fromArray(vista.projectionMatrix); m.fromArray(vista.transform.matrix); const ys = []; let centro = null;
+      for (const [x, y] of [[.5, .5], [.42, .5], [.58, .5], [.5, .44], [.5, .56]]) { const z = d.getDepthInMeters(x, y); if (!(z > .12 && z < 4)) continue; const P = new T.Vector3((2 * x - 1 + proj.elements[8]) / proj.elements[0] * z, (1 - 2 * y + proj.elements[9]) / proj.elements[5] * z, -z).applyMatrix4(m); ys.push(P.y); centro ??= x === .5 && y === .5 ? P : null; }
+      if (centro && ys.length === 5 && Math.max(...ys) - Math.min(...ys) < .05 + .03 * olhoPos.distanceTo(centro)) { centro.y = [...ys].sort((a, b) => a - b)[2]; if (ehChao(queda(centro.y))) chao = centro.y; else if (queda(centro.y) > .08) return {pos: centro, qual: 2}; }
+    }
+    if (medida) return medida;
+    // nada para medir ainda: usa a altura comum de mesa (75 cm do chao, ou 45 cm abaixo do celular de quem esta sentado)
+    if (t - inicio < 1200 || frente.y > -.12) return null; const y = chao !== null && queda(chao + .75) > .15 ? chao + .75 : olhoPos.y - .45, k = Math.min((y - olhoPos.y) / frente.y, 2.2);
+    return {pos: olhoPos.clone().addScaledVector(frente, k).setY(y), qual: 1};
+  }
   r.setAnimationLoop((t, quadro) => {
-    if (!quadro || fim) return; inicio ||= t; const dt = Math.min(.1, (t - antes) / 1000); antes = t;
-    if ((!fixo || prender) && fonte) {
-      const ref = r.xr.getReferenceSpace(), v = quadro.getViewerPose(ref); let melhor = null, toqueMesa = null, firme = false;
-      if (v) { olhoPos.set(v.transform.position.x, v.transform.position.y, v.transform.position.z);
-        // fica com a superficie deitada mais alta: a mesa esta sempre acima do chao
-        for (const f of [fonte, fontePonto]) if (f && !melhor) for (const h of quadro.getHitTestResults(f)) { const p = h.getPose(ref); if (!p) continue; m.fromArray(p.transform.matrix); m.decompose(pos, q, e3); cima.set(0, 1, 0).applyQuaternion(q); if (cima.y < .8 || olhoPos.y - pos.y < .08) continue; if (!melhor || pos.y > melhor.y) { melhor = pos.clone(); toqueMesa = h; firme = f === fonte; } } }
+    if (!quadro || fim) return; const ref = r.xr.getReferenceSpace(), v = quadro.getViewerPose(ref);
+    if (v && !v.emulatedPosition) {
+      inicio ||= t; olhoPos.copy(v.transform.position); frente.set(0, 0, -1).applyQuaternion(q.copy(v.transform.orientation));
+      const procura = !fixo || prender || qual < 3 && t - fixoEm < 30000, a = procura ? superficie(quadro, ref, v, t) : null;
       if (prender) {
-        prender = false; preso = base.position.clone(); const n = geracao;
-        const guarda = a => { if (n !== geracao || fim) { try { a.delete(); } catch (e) {} } else ancora = a; };
-        const solto = () => quadro.createAnchor?.(new XRRigidTransform({x: preso.x, y: preso.y, z: preso.z}), ref);
-        try { (toqueMesa?.createAnchor && firme && melhor.distanceTo(preso) < .15 ? toqueMesa.createAnchor() : solto())?.then(guarda, () => {}); } catch (e) {}
-      } else
-      if (melhor) {
-        alturas.push(melhor.y); if (alturas.length > 30) alturas.shift(); const y = [...alturas].sort((a, b) => a - b)[alturas.length >> 1];
-        if (!base.visible) { base.position.set(melhor.x, y, melhor.z); base.rotation.set(0, Math.atan2(olhoPos.x - melhor.x, olhoPos.z - melhor.z), 0); }
-        base.visible = true; const pulo = base.position.distanceTo(e3.set(melhor.x, y, melhor.z)); base.position.lerp(e3, .35); mesa = !ehChao(olhoPos.y - y); anel.material.color.set(mesa ? '#ffffff' : '#ff8a1f'); ui.botao.hidden = false; estado();
-        diz(mesa ? 'Achei a mesa! Segure firme ou toque em Colocar aqui.' : 'Isso parece o chão. Chegue o celular a uns 40 cm da mesa.');
-        // mira parada numa mesa de altura ja confirmada: fixa sozinho na primeira vez
-        estavel = firme && mesa && alturas.length > 20 && Math.max(...alturas) - Math.min(...alturas) < .015 && pulo < .03 ? estavel + dt : 0;
-        if (estavel > 1.2 && !jaMudou) fixar(true);
-      } else if (t - inicio > 6000 && !base.visible) diz('Mesa muito lisa? Coloque um papel ou o cardápio sobre ela e aponte para ele.');
+        prender = false; preso = base.position.clone(); const n = geracao, guarda = x => { if (n !== geracao || fim) { try { x.delete(); } catch (e) {} } else ancora = x; };
+        try { (a?.toque?.createAnchor && a.pos.distanceTo(preso) < .15 ? a.toque.createAnchor() : quadro.createAnchor?.(new XRRigidTransform({x: preso.x, y: preso.y, z: preso.z}), ref))?.then(guarda, () => {}); } catch (e) {}
+      } else if (a && !fixo) {
+        alturas.push(a.pos.y); if (alturas.length > 20) alturas.shift(); const y = [...alturas].sort((x, z) => x - z)[alturas.length >> 1]; e3.copy(a.pos).setY(y); mesa = true; qual = a.qual;
+        if (!base.visible) { base.position.copy(e3); base.rotation.set(0, Math.atan2(olhoPos.x - e3.x, olhoPos.z - e3.z), 0); base.visible = true; } else base.position.lerp(e3, .35);
+        ui.botao.hidden = false; estado(); anel.material.color.set('#ffffff');
+        if (jaMudou) diz('Aponte para o lugar e toque em Colocar aqui.'); else { fixar(true); fixoEm = t; } // achou a mesa: a comida aparece e ja fica no lugar
+      } else if (a && a.qual > qual) {
+        // ja esta na mesa e chegou uma medida melhor: acerta a altura pela linha do olho, sem a comida sair do lugar na tela
+        provas.push(a.pos.y); if (provas.length >= 8) { const y = provas.sort((x, z) => x - z)[4]; qual = a.qual; provas = []; const k = (y - olhoPos.y) / (base.position.y - olhoPos.y); if (Math.abs(y - base.position.y) > .008 && k > .4 && k < 2.5) destino = olhoPos.clone().add(sai.subVectors(base.position, olhoPos).multiplyScalar(k)); }
+      }
+      if (fixo && destino) { base.position.lerp(destino, .2); if (base.position.distanceTo(destino) < .002) { base.position.copy(destino); solta1(); prender = true; } else { try { ancora?.delete(); } catch (e) {} ancora = null; desvio = null; geracao++; } if (prender) destino = null; }
+      if (!base.visible && t - inicio > 2500) diz('Incline o celular para baixo, na direção da mesa.');
     }
     if (fixo && ancora && quadro.trackedAnchors?.has(ancora)) {
       const a = quadro.getPose(ancora.anchorSpace, r.xr.getReferenceSpace());

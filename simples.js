@@ -2,7 +2,7 @@
 // e o tamanho sai da distancia ate a mesa (45 cm, ajustavel com dois dedos) e do angulo da camera.
 import * as T from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {carregar} from './mesa.js?v=10';
+import {carregar} from './mesa.js?v=11';
 import {ambiente} from './ambiente.js?v=1';
 const ALTURA = .45, ANGULO = 63 * Math.PI / 180; // celular acima da mesa (m); abertura do lado maior da camera traseira
 const ambientes = {};
@@ -38,7 +38,7 @@ export async function abrir(url, {caixa, video, diz, luz}) {
   const move = e => { const d = dedos.get(e.pointerId); if (!d) return; const dx = e.clientX - d[0]; dedos.set(e.pointerId, [e.clientX, e.clientY]); if (dedos.size === 2) altura = lim(d0 / longe(), .25, .9); else base.rotation.y += dx * .01; };
   const sobe = e => dedos.delete(e.pointerId);
   const ouvir = [['pointerdown', desce], ['pointermove', move], ['pointerup', sobe], ['pointercancel', sobe]]; for (const [n, f] of ouvir) el.addEventListener(n, f);
-  diz('Aponte para a mesa e segure firme.');
+  diz('Aponte para a mesa.');
   r.setAnimationLoop(agora => {
     if (!vivo) return; const w = caixa.clientWidth, h = caixa.clientHeight, dt = Math.min(.1, (agora - antes) / 1000); antes = agora;
     if (el.width !== Math.floor(w * r.getPixelRatio()) || el.height !== Math.floor(h * r.getPixelRatio())) r.setSize(w, h, false);
@@ -48,9 +48,9 @@ export async function abrir(url, {caixa, video, diz, luz}) {
       // onde o centro da tela encosta na mesa, em alturas (1 = distancia do celular ate a mesa)
       raio.set(0, 0, -1).applyQuaternion(cam.quaternion); const mira = raio.y < -.35;
       if (mira) lugar.set(raio.x / -raio.y, -1, raio.z / -raio.y);
-      base.visible = mira || base.visible && parado > 0;
-      parado = mira && qAntes.angleTo(cam.quaternion) < .06 ? parado + dt : 0; if (!parado) qAntes.copy(cam.quaternion);
-      if (parado > .9) { fixo = true; diz('Pronto! Fique no lugar e vire o celular. Dois dedos acertam a distância.'); }
+      base.visible = mira || base.visible;
+      parado = mira && qAntes.angleTo(cam.quaternion) < .2 ? parado + dt : 0; if (!parado) qAntes.copy(cam.quaternion);
+      if (parado > .35) { fixo = true; diz('Tamanho real a 45 cm da mesa. Dois dedos acertam a distância.'); }
     }
     base.position.copy(lugar).multiplyScalar(altura); r.render(cena, cam);
   });

@@ -1,7 +1,7 @@
 // Laboratorio de luz e brilho: compara o prato em malha 3D com o mesmo prato em Gaussian Splatting
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {carregar} from './mesa.js?v=10';
+import {carregar} from './mesa.js?v=11';
 import {ambiente} from './ambiente.js?v=1';
 const MALHA = 'modelos/laboratorio/pizza-original.glb?v=1', SPLAT = 'modelos/laboratorio/pizza.spz?v=1', LARGURA = .47;
 const $ = i => document.getElementById(i);
@@ -78,7 +78,7 @@ async function trocar(m) {
 async function naMesa() {
   let ok = false; try { ok = !!(await navigator.xr?.isSessionSupported('immersive-ar')); } catch (e) {}
   if (!ok) return diz('Este aparelho não abre a mesa por aqui. No Android, use o Chrome com o Google Play Services para RA instalado.');
-  const u = $('xrui'), m = await import('./mesa.js?v=10'); u.className = 'on'; r.setAnimationLoop(null);
+  const u = $('xrui'), m = await import('./mesa.js?v=11'); u.className = 'on'; r.setAnimationLoop(null);
   try {
     await m.abrir(MALHA, {raiz: u, msg: $('xrmsg'), botao: $('xrgo'), largura: LARGURA,
       objeto: (r2, c2) => modo === 'splat' ? novoSplat(r2).then(g => { c2.add(g.userData.spark); return g; }) : malha.clone(),
@@ -99,7 +99,7 @@ function quadro() { if (document.hidden) return; ctl.update(); r.render(cena, ca
   const seg = $('comparar'); let guarda = null; const ini = e => { e.preventDefault(); if (!guarda) { guarda = a; a = {...RECEITAS.original, ambiente: a.ambiente}; aplicar(); } }, fim = () => { if (guarda) { a = guarda; guarda = null; aplicar(); } };
   seg.onpointerdown = ini; for (const n of ['pointerup', 'pointercancel', 'pointerleave', 'blur']) seg.addEventListener(n, fim); seg.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') ini(e); }; seg.onkeyup = fim; seg.oncontextmenu = e => e.preventDefault();
   $('copiar').onclick = async () => { const {nome, ...s} = a, t = 'Ajustes da pizza: ' + JSON.stringify(s); try { await navigator.clipboard.writeText(t); $('copiar').textContent = 'Copiado!'; setTimeout(() => $('copiar').textContent = 'Copiar ajustes', 1800); } catch (e) { diz(t); } };
-  $('mesa').onclick = naMesa; $('xrclose').onclick = () => import('./mesa.js?v=10').then(m => m.fechar());
+  $('mesa').onclick = naMesa; $('xrclose').onclick = () => import('./mesa.js?v=11').then(m => m.fechar());
   try { cena.add(await abrirMalha()); aplicar(); diz('Arraste para girar. Use dois dedos para chegar perto.'); $('mesa').disabled = false; } catch (e) { console.error(e); diz('A pizza não carregou. Confira a internet e abra de novo.'); }
   r.setAnimationLoop(quadro);
   if (new URLSearchParams(location.search).has('splat')) trocar('splat');
