@@ -48,6 +48,10 @@ O vídeo decide a qualidade. As dicas também aparecem no painel:
 
 Depois de pronto, abra **Conferir e ajustar** no painel. Lá dá para girar o prato, se ele veio deitado, e corrigir a largura. O ajuste é sempre refeito a partir do modelo bruto, então a qualidade não cai.
 
+## Laboratório de luz e brilho
+
+`laboratorio.html` compara a pizza em malha 3D com a mesma pizza em Gaussian Splatting (`modelos/laboratorio/pizza.spz`, 169 mil manchas) e tem controles de luz, brilho, relevo, cor, ACES e ambiente HDR. Não muda o cardápio. O botão **Copiar ajustes** gera os valores para usar no app. As receitas ficam em `RECEITAS`, no `laboratorio.js`.
+
 ## Pastas
 
 - `modelos/`: pratos que vêm com o app. A vitrine usa `bolo-morango.glb`, `bolo-cenoura.glb` e `croissant.glb`, escaneados de verdade pelo [Poly Haven](https://polyhaven.com) (licença CC0, uso comercial liberado). Hambúrguer, pizza e açaí continuam na pasta, mas saíram do cardápio. Tudo já está otimizado e os originais ficam em `modelos/originais/`. Para otimizar de novo: `npm run otimizar -- nome.glb`.

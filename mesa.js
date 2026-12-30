@@ -8,13 +8,13 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), cache = {}; /
 const ehFoto = url => url.includes('.foto');
 export const carregar = url => cache[url] ??= ehFoto(url) ? import('./foto.js?v=7').then(f => f.montar(url)) : loader.loadAsync(url).then(g => g.scene);
 export const ehChao = queda => queda > LIMITE_CHAO;
-let r, cena, cam, base, prato, sombra, anel;
+let ambientePadrao, r, cena, cam, base, prato, sombra, anel;
 function preparar() {
   if (r) return;
   r = new T.WebGLRenderer({antialias: true, alpha: true});
   r.toneMapping = T.NoToneMapping; r.xr.enabled = true; r.xr.setReferenceSpaceType('local');
   cena = new T.Scene(); cam = new T.PerspectiveCamera();
-  cena.environment = new T.PMREMGenerator(r).fromScene(new RoomEnvironment(), .04).texture;
+  cena.environment = ambientePadrao = new T.PMREMGenerator(r).fromScene(new RoomEnvironment(), .04).texture;
   base = new T.Group(); base.visible = false; cena.add(base);
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 18, 64, 64, 64);
   g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(.55, 'rgba(0,0,0,.28)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
@@ -39,14 +39,16 @@ export async function abrir(url, ui) {
   const fixar = sim => { solta1(); fixo = sim; prender = sim; anel.visible = !fixo; alturas = []; estavel = 0; estado(); diz(fixo ? ehFoto(url) ? 'Tamanho real. Olhe de frente e depois de cima.' : 'Prato em tamanho real. Ande em volta ou arraste para girar.' : 'Aponte para o lugar onde quer o prato.'); };
   ui.botao.onclick = () => { jaMudou = true; fixar(!fixo); };
   diz('Mova o celular devagar sobre a mesa.');
-  const pronto = new Promise(ok => s.addEventListener('end', () => { fim = true; r.setAnimationLoop(null); fonte?.cancel?.(); fontePonto?.cancel?.(); solta1(); base.visible = false; for (const [n, f] of [['pointerdown', toque], ['pointermove', move], ['pointerup', solta], ['pointercancel', solta], ['beforexrselect', semToqueDuplo]]) ui.raiz.removeEventListener(n, f); ok(); }));
+  const pronto = new Promise(ok => s.addEventListener('end', () => { fim = true; r.setAnimationLoop(null); fonte?.cancel?.(); fontePonto?.cancel?.(); solta1(); ui.aoFechar?.(prato, cena); base.visible = false; for (const [n, f] of [['pointerdown', toque], ['pointermove', move], ['pointerup', solta], ['pointercancel', solta], ['beforexrselect', semToqueDuplo]]) ui.raiz.removeEventListener(n, f); ok(); }));
   try {
     await r.xr.setSession(s);
     const olho = await s.requestReferenceSpace('viewer');
     // planos sao firmes; pontos soltos so servem de reserva
     fonte = await s.requestHitTestSource({space: olho, entityTypes: ['plane']}).catch(() => s.requestHitTestSource({space: olho})); fontePonto = await s.requestHitTestSource({space: olho, entityTypes: ['point']}).catch(() => null);
-    const molde = await carregar(url), foto = ehFoto(url), novo = foto ? molde : molde.clone(); if (prato) base.remove(prato); prato = novo; base.add(prato);
-    const cx = foto ? null : new T.Box3().setFromObject(prato).getSize(new T.Vector3()), d = foto ? prato.userData.largura : Math.max(cx.x, cx.z); sombra.visible = !foto; sombra.scale.setScalar(d * 1.45); sombra.position.y = .001; anel.scale.setScalar(d * 1.12); anel.position.y = .002; anel.visible = true; base.scale.setScalar(1); 
+    // ui.objeto, ui.ambiente e ui.largura sao opcionais (usados pelo laboratorio)
+    if (ui.ambiente) cena.environment = ui.ambiente(r); else cena.environment = ambientePadrao;
+    const molde = ui.objeto ? await ui.objeto(r, cena) : await carregar(url), foto = ehFoto(url), novo = foto || ui.objeto ? molde : molde.clone(); if (prato) base.remove(prato); prato = novo; base.add(prato);
+    const cx = foto ? null : new T.Box3().setFromObject(prato).getSize(new T.Vector3()), d = ui.largura ? ui.largura : foto ? prato.userData.largura : Math.max(cx.x, cx.z); sombra.visible = !foto; sombra.scale.setScalar(d * 1.45); sombra.position.y = .001; anel.scale.setScalar(d * 1.12); anel.position.y = .002; anel.visible = true; base.scale.setScalar(1); 
   } catch (e) { if (!fim) await s.end().catch(() => {}); throw e; }
   const m = new T.Matrix4(), q = new T.Quaternion(), e3 = new T.Vector3(), cima = new T.Vector3(), olhoPos = new T.Vector3(), vistaDe = new T.Vector3(), am = new T.Matrix4(), alvo = new T.Vector3();
   const yawDe = x => Math.atan2(-x.elements[2], x.elements[0]);

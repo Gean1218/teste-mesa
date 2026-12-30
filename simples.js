@@ -2,7 +2,7 @@
 // e o tamanho sai da distancia ate a mesa (45 cm, ajustavel com dois dedos) e do angulo da camera.
 import * as T from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {carregar} from './mesa.js?v=8';
+import {carregar} from './mesa.js?v=9';
 const ALTURA = .45, ANGULO = 63 * Math.PI / 180; // celular acima da mesa (m); abertura do lado maior da camera traseira
 const lim = (x, a, b) => Math.min(b, Math.max(a, x));
 // angulo vertical do que aparece na tela, com o video cortado para preencher (object-fit: cover)
