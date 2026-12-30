@@ -52,6 +52,10 @@ Depois de pronto, abra **Conferir e ajustar** no painel. Lá dá para girar o pr
 
 `laboratorio.html` compara a pizza em malha 3D com a mesma pizza em Gaussian Splatting (`modelos/laboratorio/pizza.spz`, 169 mil manchas) e tem controles de luz, brilho, relevo, cor, ACES e ambiente HDR. Não muda o cardápio. O botão **Copiar ajustes** gera os valores para usar no app. As receitas ficam em `RECEITAS`, no `laboratorio.js`.
 
+### Visual aprovado da pizza (30/12/2026)
+
+Os valores estão em `servidor/ferramentas-pizza/receita-pizza.json` e já foram gravados no arquivo 3D: cor nas texturas, brilho e relevo no material, reflexo do ambiente `restaurante` (`ambiente.js` e `modelos/ambientes/restaurante.hdr`). O iPhone usa `f65d1e62e840-iphone.glb`, só com a cor. O modelo sem ajuste está em `modelos/laboratorio/pizza-original.glb`. **Usar "Conferir e ajustar" na pizza pelo painel refaz o arquivo a partir do bruto e apaga esse visual.**
+
 ## Pastas
 
 - `modelos/`: pratos que vêm com o app. A vitrine usa `bolo-morango.glb`, `bolo-cenoura.glb` e `croissant.glb`, escaneados de verdade pelo [Poly Haven](https://polyhaven.com) (licença CC0, uso comercial liberado). Hambúrguer, pizza e açaí continuam na pasta, mas saíram do cardápio. Tudo já está otimizado e os originais ficam em `modelos/originais/`. Para otimizar de novo: `npm run otimizar -- nome.glb`.

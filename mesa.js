@@ -46,7 +46,7 @@ export async function abrir(url, ui) {
     // planos sao firmes; pontos soltos so servem de reserva
     fonte = await s.requestHitTestSource({space: olho, entityTypes: ['plane']}).catch(() => s.requestHitTestSource({space: olho})); fontePonto = await s.requestHitTestSource({space: olho, entityTypes: ['point']}).catch(() => null);
     // ui.objeto, ui.ambiente e ui.largura sao opcionais (usados pelo laboratorio)
-    if (ui.ambiente) cena.environment = ui.ambiente(r); else cena.environment = ambientePadrao;
+    if (ui.ambiente) cena.environment = await ui.ambiente(r); else cena.environment = ambientePadrao;
     const molde = ui.objeto ? await ui.objeto(r, cena) : await carregar(url), foto = ehFoto(url), novo = foto || ui.objeto ? molde : molde.clone(); if (prato) base.remove(prato); prato = novo; base.add(prato);
     const cx = foto ? null : new T.Box3().setFromObject(prato).getSize(new T.Vector3()), d = ui.largura ? ui.largura : foto ? prato.userData.largura : Math.max(cx.x, cx.z); sombra.visible = !foto; sombra.scale.setScalar(d * 1.45); sombra.position.y = .001; anel.scale.setScalar(d * 1.12); anel.position.y = .002; anel.visible = true; base.scale.setScalar(1); 
   } catch (e) { if (!fim) await s.end().catch(() => {}); throw e; }

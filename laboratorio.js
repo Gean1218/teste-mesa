@@ -1,32 +1,25 @@
 // Laboratorio de luz e brilho: compara o prato em malha 3D com o mesmo prato em Gaussian Splatting
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {carregar} from './mesa.js?v=9';
-const MALHA = 'modelos/enviados/f65d1e62e840.glb?v=5', SPLAT = 'modelos/laboratorio/pizza.spz?v=1', LARGURA = .47;
+import {carregar} from './mesa.js?v=10';
+import {ambiente} from './ambiente.js?v=1';
+const MALHA = 'modelos/laboratorio/pizza-original.glb?v=1', SPLAT = 'modelos/laboratorio/pizza.spz?v=1', LARGURA = .47;
 const $ = i => document.getElementById(i);
 export const RECEITAS = {
   original: {nome: 'Original', luz: 1, brilho: 0, relevo: 0, calor: 0, cor: 1, contraste: 1, aces: 0, estudio: 0, ambiente: 'estudio'},
+  casa: {nome: 'Aprovada', luz: 1.15, brilho: .9, relevo: .5, calor: .45, cor: 1.23, contraste: 1.08, aces: .45, estudio: .15, ambiente: 'restaurante'},
   apetitoso: {nome: 'Apetitoso', luz: 1.12, brilho: .5, relevo: .35, calor: .16, cor: 1.12, contraste: 1.05, aces: .3, estudio: .12, ambiente: 'estudio'},
   derretido: {nome: 'Saindo do forno', luz: 1.15, brilho: .9, relevo: .5, calor: .32, cor: 1.18, contraste: 1.08, aces: .45, estudio: .15, ambiente: 'restaurante'},
   janela: {nome: 'Luz de janela', luz: 1.15, brilho: .4, relevo: .4, calor: -.05, cor: 1.06, contraste: 1.02, aces: .2, estudio: .25, ambiente: 'janela'}
 };
 const CONTROLES = [['luz', 'Luz', .5, 1.8, 'Clareia ou escurece o prato'], ['brilho', 'Brilho do queijo e da gordura', 0, 1, 'Reflexos molhados. A borda continua seca'], ['relevo', 'Relevo', 0, 1, 'Realça as dobras e bolhas nos reflexos'], ['calor', 'Calor', -.5, .8, 'Mais frio ou mais dourado'], ['cor', 'Força da cor', .5, 1.6, 'Saturação'], ['contraste', 'Contraste', .8, 1.3, 'Diferença entre claro e escuro'], ['aces', 'Tom de cinema (ACES)', 0, 1, 'Segura os brilhos e escurece as sombras'], ['estudio', 'Luz do ambiente (HDR)', 0, 1, 'Troca a luz do vídeo pela luz do ambiente. Muito alto dá cara de massinha']];
 const SO_MALHA = ['brilho', 'relevo', 'estudio'];
-let a = {...RECEITAS.apetitoso}; try { const s = JSON.parse(localStorage.getItem('lab')); if (s && RECEITAS.original.luz && typeof s.luz === 'number') a = {...a, ...s}; } catch (e) {}
+let a = {...RECEITAS.casa}; try { const s = JSON.parse(localStorage.getItem('lab')); if (s && RECEITAS.original.luz && typeof s.luz === 'number') a = {...a, ...s}; } catch (e) {}
 // --- tom: igual para malha e splat, em luz linear
 const tomU = {tLuz: {value: 1}, tCalor: {value: 0}, tCor: {value: 1}, tContraste: {value: 1}, tAces: {value: 0}};
 const TOM = `uniform float tLuz,tCalor,tCor,tContraste,tAces;
 vec3 tom(vec3 c){c=max(c,0.)*tLuz*vec3(1.+.28*tCalor,1.+.03*tCalor,1.-.34*tCalor);float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,tCor),0.);c=.18*pow(c/.18,vec3(tContraste));
 vec3 x=c*.72,f=clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);return mix(c,f,tAces);}`;
-// --- ambientes HDR feitos de paineis de luz (valores bem acima de 1)
-function ambiente(r, tipo) {
-  const c = new T.Scene(), painel = (cor, f, x, y, z, w, h) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({color: new T.Color(cor).multiplyScalar(f), side: T.DoubleSide})); m.position.set(x, y, z); m.lookAt(0, 0, 0); c.add(m); };
-  const sala = (cor, f) => c.add(new T.Mesh(new T.SphereGeometry(20, 24, 16), new T.MeshBasicMaterial({color: new T.Color(cor).multiplyScalar(f), side: T.BackSide})));
-  if (tipo === 'restaurante') { sala('#7a4a28', .35); for (const [x, z] of [[-3, -4], [2, -5], [5, 1], [-5, 2], [0, 4]]) painel('#ffc27a', 26, x, 5, z, 1.3, 1.3); painel('#ffd9a8', 5, 0, 7, -3, 6, 2); }
-  else if (tipo === 'janela') { sala('#8d97a3', .4); painel('#eaf3ff', 13, -6, 4, -3, 3, 5); painel('#eaf3ff', 13, -4, 4, -6.5, 3, 5); painel('#fff1dd', 1.5, 6, 3, 2, 5, 5); }
-  else { sala('#85807a', .45); painel('#ffffff', 11, 0, 6, -5, 6, 2.2); painel('#fff2e2', 7, -6, 4, 1, 2, 4); painel('#fff2e2', 5, 6, 3, 2, 2, 4); }
-  const p = new T.PMREMGenerator(r), t = p.fromScene(c, .015).texture; p.dispose(); return t;
-}
 // --- malha: a cor do video fica intacta e a luz HDR entra so como reflexo
 let malha = null; const mats = [];
 async function abrirMalha() {
@@ -79,13 +72,13 @@ async function trocar(m) {
   try {
     if (m === 'splat' && !splat) { diz('Carregando o Gaussian Splatting (uns 10 MB na primeira vez)…'); const s = await novoSplat(r); s.visible = false; splat = s; cena.add(s.userData.spark, s); }
     if (n !== trocando) return; malha.visible = m === 'malha'; if (splat) splat.visible = m === 'splat';
-    diz(m === 'splat' ? 'Gaussian Splatting: nuvem de manchas de cor treinada com os quadros do seu vídeo. O brilho já vem gravado, por isso 3 controles ficam desligados.' : 'Malha 3D: a que está no cardápio hoje, agora com reflexo e luz ajustáveis.'); $('mesa').disabled = false;
+    diz(m === 'splat' ? 'Gaussian Splatting: nuvem de manchas de cor treinada com os quadros do seu vídeo. O brilho já vem gravado, por isso 3 controles ficam desligados.' : 'Malha 3D: a do cardápio, com reflexo e luz ajustáveis. A receita Aprovada é a que está no ar.'); $('mesa').disabled = false;
   } catch (e) { console.error(e); if (n === trocando) { diz('Não consegui abrir o Gaussian Splatting neste aparelho. Voltei para a malha 3D.'); modo = 'malha'; malha.visible = true; mostrar(); $('mesa').disabled = false; } }
 }
 async function naMesa() {
   let ok = false; try { ok = !!(await navigator.xr?.isSessionSupported('immersive-ar')); } catch (e) {}
   if (!ok) return diz('Este aparelho não abre a mesa por aqui. No Android, use o Chrome com o Google Play Services para RA instalado.');
-  const u = $('xrui'), m = await import('./mesa.js?v=9'); u.className = 'on'; r.setAnimationLoop(null);
+  const u = $('xrui'), m = await import('./mesa.js?v=10'); u.className = 'on'; r.setAnimationLoop(null);
   try {
     await m.abrir(MALHA, {raiz: u, msg: $('xrmsg'), botao: $('xrgo'), largura: LARGURA,
       objeto: (r2, c2) => modo === 'splat' ? novoSplat(r2).then(g => { c2.add(g.userData.spark); return g; }) : malha.clone(),
@@ -106,7 +99,7 @@ function quadro() { if (document.hidden) return; ctl.update(); r.render(cena, ca
   const seg = $('comparar'); let guarda = null; const ini = e => { e.preventDefault(); if (!guarda) { guarda = a; a = {...RECEITAS.original, ambiente: a.ambiente}; aplicar(); } }, fim = () => { if (guarda) { a = guarda; guarda = null; aplicar(); } };
   seg.onpointerdown = ini; for (const n of ['pointerup', 'pointercancel', 'pointerleave', 'blur']) seg.addEventListener(n, fim); seg.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') ini(e); }; seg.onkeyup = fim; seg.oncontextmenu = e => e.preventDefault();
   $('copiar').onclick = async () => { const {nome, ...s} = a, t = 'Ajustes da pizza: ' + JSON.stringify(s); try { await navigator.clipboard.writeText(t); $('copiar').textContent = 'Copiado!'; setTimeout(() => $('copiar').textContent = 'Copiar ajustes', 1800); } catch (e) { diz(t); } };
-  $('mesa').onclick = naMesa; $('xrclose').onclick = () => import('./mesa.js?v=9').then(m => m.fechar());
+  $('mesa').onclick = naMesa; $('xrclose').onclick = () => import('./mesa.js?v=10').then(m => m.fechar());
   try { cena.add(await abrirMalha()); aplicar(); diz('Arraste para girar. Use dois dedos para chegar perto.'); $('mesa').disabled = false; } catch (e) { console.error(e); diz('A pizza não carregou. Confira a internet e abra de novo.'); }
   r.setAnimationLoop(quadro);
   if (new URLSearchParams(location.search).has('splat')) trocar('splat');

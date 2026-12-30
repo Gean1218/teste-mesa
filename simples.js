@@ -2,28 +2,30 @@
 // e o tamanho sai da distancia ate a mesa (45 cm, ajustavel com dois dedos) e do angulo da camera.
 import * as T from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {carregar} from './mesa.js?v=9';
+import {carregar} from './mesa.js?v=10';
+import {ambiente} from './ambiente.js?v=1';
 const ALTURA = .45, ANGULO = 63 * Math.PI / 180; // celular acima da mesa (m); abertura do lado maior da camera traseira
+const ambientes = {};
 const lim = (x, a, b) => Math.min(b, Math.max(a, x));
 // angulo vertical do que aparece na tela, com o video cortado para preencher (object-fit: cover)
 export function abertura(vw, vh, w, h) { const f = Math.max(vw, vh) / 2 / Math.tan(ANGULO / 2), e = Math.max(w / vw, h / vh); return 2 * Math.atan(h / e / 2 / f); }
 const eixo = new T.Vector3(0, 0, 1), deitar = new T.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), eul = new T.Euler(), giraTela = new T.Quaternion();
 export function direcao(e, tela, q) { const g = Math.PI / 180; eul.set(e.beta * g, (e.alpha || 0) * g, -(e.gamma || 0) * g, 'YXZ'); return q.setFromEuler(eul).multiply(deitar).multiply(giraTela.setFromAxisAngle(eixo, -tela * g)); }
-let r, cena, cam, base;
+let ambientePadrao, r, cena, cam, base;
 function preparar() {
   if (r) return;
   r = new T.WebGLRenderer({antialias: true, alpha: true}); r.setClearColor(0, 0); r.toneMapping = T.NoToneMapping; r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   r.domElement.className = 'visor'; r.domElement.style.touchAction = 'none';
-  cena = new T.Scene(); cam = new T.PerspectiveCamera(60, 1, .01, 20); cena.environment = new T.PMREMGenerator(r).fromScene(new RoomEnvironment(), .04).texture;
+  cena = new T.Scene(); cam = new T.PerspectiveCamera(60, 1, .01, 20); ambientePadrao = new T.PMREMGenerator(r).fromScene(new RoomEnvironment(), .04).texture;
   base = new T.Group(); cena.add(base);
 }
 // Devolve {fechar} ou null se o aparelho nao tem giroscopio
-export async function abrir(url, {caixa, video, diz}) {
+export async function abrir(url, {caixa, video, diz, luz}) {
   let leitura = null; const sensor = e => { if (e.beta !== null) leitura = e; }; addEventListener('deviceorientation', sensor);
   const espera = new Promise(ok => { const t0 = performance.now(), v = () => leitura || performance.now() - t0 > 1500 ? ok() : setTimeout(v, 50); v(); });
   let molde; try { [molde] = await Promise.all([carregar(url), espera]); } catch (e) { removeEventListener('deviceorientation', sensor); throw e; }
   if (!leitura) { removeEventListener('deviceorientation', sensor); return null; }
-  preparar(); base.clear(); base.rotation.y = 0;
+  preparar(); cena.environment = luz ? ambientes[luz] ??= ambiente(r, luz) : ambientePadrao; base.clear(); base.rotation.y = 0;
   const prato = molde.clone(), t = new T.Box3().setFromObject(prato).getSize(new T.Vector3());
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 18, 64, 64, 64);
   g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(.55, 'rgba(0,0,0,.28)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
