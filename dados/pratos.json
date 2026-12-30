@@ -4,7 +4,7 @@
   "nome": "Pizza da casa",
   "preco": "",
   "desc": "Mussarela, calabresa, bacon, presunto, ovo, cebola e azeitona.",
-  "largura": 41,
+  "largura": 47.0,
   "giros": [],
   "estado": "pronto",
   "simulado": false,
@@ -15,10 +15,11 @@
   "tarefa": "16690ddfc136464699e9c30840997d14",
   "enviado": 1798593409808,
   "modelo": "modelos/enviados/f65d1e62e840.glb",
-  "versao": 4,
-  "altura": 3.9,
-  "bytes": 2033816,
-  "triangulos": 47030
+  "versao": 5,
+  "altura": 4.5,
+  "bytes": 2033824,
+  "triangulos": 47030,
+  "medida": "Tamanho família: 40 cm de pizza, 47 cm com a forma e as alças."
  },
  {
   "id": "d0be093f0454",
