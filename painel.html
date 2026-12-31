@@ -37,7 +37,7 @@ form,.caixa{display:grid;gap:14px;border:2px solid var(--line);border-radius:18p
 <script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
 <script type="module">
-import {LOGIN, api, arquivo} from './nuvem.js?v=2';
+import {LOGIN, api, arquivo} from './nuvem.js?v=3';
 const $ = i => document.getElementById(i), esc = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), br = n => String(+n).replace('.', ',');
 const avisar = t => { $('aviso').textContent = t; $('aviso').hidden = !t; if (t) $('aviso').scrollIntoView({block: 'nearest'}); };
 const ESTADOS = {enviando: 'Envio não terminou', 'na fila': 'Na fila (começa em até 15 minutos)', conferindo: 'Conferindo o envio…', montando: 'Montando o 3D (costuma levar de 10 a 60 minutos)…', otimizando: 'Acertando tamanho e cor…', pronto: 'Pronto', falhou: 'Não deu certo'};
