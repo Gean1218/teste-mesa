@@ -1,4 +1,4 @@
-// Fotografa o modelo 3D em volta, sem placa de vídeo. Serve para achar o lado que o vídeo não mostrou e para conferir o resultado.
+// Fotografa o modelo 3D em volta, sem placa de vídeo. Serve para medir a cor como o cliente vê e para conferir o resultado.
 import sharp from 'sharp';
 
 // Junta a malha em coordenadas finais, com a cor de cada textura
@@ -39,20 +39,9 @@ export function foto({ partes, min, max }, volta, alto, L) {
   return { px, cheio, L };
 }
 
-// Quanto detalhe aparece em cada direção. Onde o vídeo não mostrou, o KIRI preenche com um borrão liso
-export function detalhes(m, passos = 36, L = 260) {
-  const r = [];
-  for (let i = 0; i < passos; i++) {
-    const { px, cheio } = foto(m, i * 360 / passos, 12, L), g = (x, y) => { const o = (y * L + x) * 3; return px[o] * .3 + px[o + 1] * .59 + px[o + 2] * .11; }; let s = 0, n = 0;
-    let x0 = L, x1 = 0; for (let o = 0; o < L * L; o++) if (cheio[o]) { const x = o % L; if (x < x0) x0 = x; if (x > x1) x1 = x; }
-    const meio = (x0 + x1) / 2, meia = Math.max(3, (x1 - x0) * .07); // so a faixa do meio, que esta de frente para a camera
-    for (let y = 2; y < L - 2; y++) for (let x = Math.ceil(meio - meia); x <= meio + meia; x++) { const o = y * L + x; if (!cheio[o] || !cheio[o - 2] || !cheio[o + 2] || !cheio[o - 2 * L] || !cheio[o + 2 * L]) continue; s += Math.min(40, Math.abs(4 * g(x, y) - g(x - 1, y) - g(x + 1, y) - g(x, y - 1) - g(x, y + 1))); n++; }
-    r.push(n ? s / n : 0);
-  }
-  return r;
-}
-
-export const folha = async (m, L = 360, alto = 14) => {
-  const v = Array.from({ length: 8 }, (_, i) => foto(m, i * 45, alto, L));
-  return sharp({ create: { width: L * 4, height: L * 2, channels: 3, background: '#ebebeb' } }).composite(v.map((f, i) => ({ input: Buffer.from(f.px), raw: { width: L, height: L, channels: 3 }, left: (i % 4) * L, top: (i >> 2) * L }))).jpeg({ quality: 88 }).toBuffer();
+// Folha de conferência: 8 lados, de cima, e as imagens de referência do restaurante para comparar a cor
+export const folha = async (m, refs = [], L = 420) => {
+  const v = [...Array.from({ length: 8 }, (_, i) => foto(m, i * 45, 14, L)), foto(m, 0, 88, L), foto(m, 200, 50, L)].map((f, i) => ({ input: Buffer.from(f.px), raw: { width: L, height: L, channels: 3 }, left: (i % 4) * L, top: (i >> 2) * L }));
+  for (const [i, r] of refs.slice(0, 2).entries()) v.push({ input: await sharp(r).rotate().resize(L, L, { fit: 'cover' }).toBuffer(), left: (2 + i) * L, top: 2 * L });
+  return sharp({ create: { width: L * 4, height: L * 3, channels: 3, background: '#ebebeb' } }).composite(v).jpeg({ quality: 88 }).toBuffer();
 };

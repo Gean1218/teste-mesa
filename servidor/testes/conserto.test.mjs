@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Document } from '@gltf-transform/core';
 import sharp from 'sharp';
-import { consertar } from '../modelo.mjs';
-import * as vistas from '../vistas.mjs';
+import { remendar, ler, lados, borrao } from '../remendo.mjs';
 
 // Cilindro com textura cheia de detalhe e, se pedido, uma faixa lisa (o lado que o video nao mostrou)
 async function lata(borrao) {
@@ -14,8 +13,8 @@ async function lata(borrao) {
   const p = doc.createPrimitive().setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(P)).setBuffer(b)).setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(new Float32Array(U)).setBuffer(b)).setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(I)).setBuffer(b)).setMaterial(doc.createMaterial().setBaseColorTexture(t));
   doc.createScene().addChild(doc.createNode().setMesh(doc.createMesh().addPrimitive(p))); return doc;
 }
-test('acha e conserta o lado que saiu borrado', async () => {
-  const doc = await lata(true), r = await consertar(doc, { largura: .1 }); assert.ok(r, 'devia achar o borrao');
-  const d = vistas.detalhes(await vistas.abrir(doc)); assert.ok(Math.min(...d) > Math.max(...d) * .5, 'ainda ha lado liso');
+test('acha e completa o lado que saiu borrado', async () => {
+  const doc = await lata(true), liso = async () => { const m = await ler(doc), p = lados(m, 1024), b = borrao(p, m.min, m.max); let n = 0, k = 0; for (let y = b.topo + 12; y < b.pe - 12; y += 4) for (let x = 0; x < p.W; x += 4) { let u = 255, v = 0; for (let c = -8; c <= 8; c++) { const g = p.cor[(y * p.W + (x + c + p.W) % p.W) * 3]; u = Math.min(u, g); v = Math.max(v, g); } k++; n += v - u < 20; } return n / k; }; // cor quase igual em volta = liso
+  const antes = await liso(), r = await remendar(doc), depois = await liso(); assert.ok(r?.graus > 30, 'devia achar o borrao'); assert.ok(antes > .1 && depois < antes * .2, `ainda ha lado liso: ${antes} -> ${depois}`);
 });
-test('nao mexe em prato bom', async () => assert.equal(await consertar(await lata(false), { largura: .1 }), null));
+test('nao mexe em prato bom', async () => assert.equal((await remendar(await lata(false)))?.graus ?? 0, 0));

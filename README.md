@@ -42,7 +42,9 @@ robô do GitHub ──► KIRI Engine (monta o 3D)
 - Único segredo no GitHub (Settings → Secrets and variables → Actions): `KIRI_API_KEY` ou `KIRI`. Nunca no código.
 - Cada envio gasta 1 crédito do restaurante. Conta nova começa com 0: libere em `restaurantes.creditos` no Supabase.
 - O vídeo e as fotos são apagados depois da montagem. O modelo bruto fica guardado para refazer ajustes.
-- Se o vídeo não mostrou um lado, o robô acha o borrão sozinho (`servidor/vistas.mjs`), copia o lado bom e assenta a base na mesa. Dá para desligar em Ajustar. As fotos em volta ficam em `conferencia.jpg`.
+- Se o vídeo não mostrou um lado ou o topo, o robô acha o borrão sozinho e completa o desenho com pedaços da própria comida, casando as camadas (`servidor/remendo.mjs`). Depois assenta a base na mesa. Dá para desligar em Ajustar.
+- A cor é medida na comida montada, por todos os lados, e corrigida até bater com a foto (ou com o vídeo, se não houver foto). O verniz é leve, porque o vídeo já traz o brilho verdadeiro.
+- As fotos em volta, ao lado da referência, ficam em `conferencia.jpg`.
 - `?r=slug` mostra o cardápio de um restaurante. `?prova=código` abre um prato antes de publicar.
 
 ## Rodar no computador

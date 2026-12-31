@@ -10,6 +10,7 @@ import fs from 'node:fs/promises';
 import * as cores from '../cores.js';
 import { acharComida } from '../recorte.js';
 import * as vistas from './vistas.mjs';
+import { remendar } from './remendo.mjs';
 
 // Até 80 mil triângulos e textura de 4096 px: os ingredientes ficam nítidos de perto.
 // A malha sai comprimida com Meshopt e as texturas em WebP. O app abre esse formato
@@ -94,25 +95,6 @@ export async function espelhar(doc, lado) {
   }
 }
 
-// Acha sozinho o lado que o vídeo não mostrou (sai um borrão liso) e põe no lugar uma cópia do lado bom.
-// Só mexe em comida alta, como hambúrguer e bolo: em prato raso o lado quase não aparece. Devolve null se não precisou
-export async function consertar(doc, opcoes) {
-  const m = await vistas.abrir(doc), larg = Math.max(m.max[0] - m.min[0], m.max[2] - m.min[2]); if ((m.max[1] - m.min[1]) / larg < .4) return null;
-  const d = vistas.detalhes(m), n = d.length, e = d.map((v, i) => (d[(i + n - 1) % n] + v * 2 + d[(i + 1) % n]) / 4), bom = [...e].sort((a, b) => a - b)[Math.floor(n * .75)];
-  const ruins = e.filter(v => v < bom * .55).length; if (!ruins) return null;
-  // contorno da comida por direção e altura: a emenda fica boa onde o lado é liso, sem ponta nem buraco
-  const A = 10, R = Array.from({ length: n }, () => new Float32Array(A)), cx = (m.min[0] + m.max[0]) / 2, cz = (m.min[2] + m.max[2]) / 2;
-  for (const { P } of m.partes) for (let i = 0; i < P.length; i += 3) { const x = P[i] - cx, z = P[i + 2] - cz, k = Math.round((Math.atan2(x, z) / (2 * Math.PI) + 1) * n) % n, h = Math.min(A - 1, Math.floor((P[i + 1] - m.min[1]) / (m.max[1] - m.min[1]) * A)); R[k][h] = Math.max(R[k][h], Math.hypot(x, z)); }
-  const quina = i => { const p = R[(i + 1) % n], q = R[(i + n - 1) % n]; let t = 0; for (let h = 0; h < A; h++) t += Math.abs(p[h] - q[h]); return t / A / larg; };
-  let melhor = 0, nota = -1e9;
-  for (let i = 0; i < n; i++) {
-    let folga = 180, soma = 0; for (let k = 0; k < n; k++) { const g = Math.min(k, n - k) * 360 / n, v = e[(i + k) % n]; if (v < bom * .55) folga = Math.min(folga, g); if (g <= 80) soma += Math.min(1, v / bom); }
-    const lados = Math.round(n / 4), q = Math.min(folga, 125) / 125 * 2 + soma / (n * 160 / 360) - quina((i + lados) % n) * 6 - quina((i + n - lados) % n) * 6; if (q > nota) { nota = q; melhor = i; }
-  }
-  const volta = melhor * 360 / n; posicionar(doc, { ...opcoes, giros: [['y', -volta]] }); await espelhar(doc, 'z+');
-  return { volta, borrado: Math.round(ruins * 360 / n) };
-}
-
 // O recorte arredonda o fundo e a comida parece flutuar. Corta esse biquinho para ela assentar na mesa
 export function assentar(doc) {
   const prims = doc.getRoot().listNodes().filter(no => no.getMesh()).flatMap(no => { const m = no.getWorldMatrix(); return no.getMesh().listPrimitives().map(p => ({ a: p.getAttribute('POSITION'), m })); }), v = [], pts = [];
@@ -181,9 +163,24 @@ export async function colorir(doc, { imagens, forca = 1, brilho = null }) {
   return { ...cores.resumo(comp), brilho: brilho ?? Math.round(brilhos.reduce((x, y) => x + y, 0) / brilhos.length * 100) / 100 };
 }
 
+// Igual, mas olhando a comida montada como o cliente vê (por todos os lados), e conferindo o resultado: mede, corrige e mede de novo.
+// Assim a parte de baixo, sobras da textura e pedaços escondidos não puxam a cor para o lado errado
+export async function colorirVisto(doc, { imagens, forca = 1, brilho = null }) {
+  const daFoto = [], brilhos = []; for (const img of imagens) { const [px, w, h] = await cru(img, 900), r = await achar(px, w, h); for (const v of cores.pontosDaFoto(px, w, h, r?.recorte, r?.m)) daFoto.push(v); brilhos.push(cores.brilhoDaFoto(px, w, h, r?.recorte)); }
+  const alvo = cores.paleta(daFoto), texturas = [...new Set(doc.getRoot().listMaterials().map(m => m.getBaseColorTexture()).filter(Boolean))]; if (!texturas.length) throw new Error('O modelo não tem textura para colorir.');
+  const medir = async () => { const m = await vistas.abrir(doc, 1024), p = []; for (let i = 0; i < 8; i++) { const { px, cheio, L } = vistas.foto(m, i * 45, 16, 200), q = new Uint8ClampedArray(L * L * 4); for (let o = 0; o < L * L; o++) { q[o * 4] = px[o * 3]; q[o * 4 + 1] = px[o * 3 + 1]; q[o * 4 + 2] = px[o * 3 + 2]; q[o * 4 + 3] = 255; } for (const v of cores.pontosDaTextura(q, L, L, cheio, L)) p.push(v); } return cores.paleta(p); };
+  let primeiro = null, fim = null, melhor = 1e9; const antigas = texturas.map(t => t.getImage()), pixels = await Promise.all(antigas.map(i => cru(i)));
+  for (let vez = 0; vez < 3; vez++) {
+    const comp = cores.comparar(await medir(), alvo), d = cores.resumo(comp).distancia; primeiro ??= comp; if (d >= melhor * .97) break; melhor = d; fim = d; if (d < .8 || vez === 2) break;
+    const t = cores.tabela(comp, vez ? forca * .8 : forca); for (const [i, x] of texturas.entries()) { pixels[i][0] = cores.aplicar(pixels[i][0], t); x.setImage(await sharp(Buffer.from(pixels[i][0].buffer), { raw: { width: pixels[i][1], height: pixels[i][2], channels: 4 } }).webp({ quality: 97 }).toBuffer()).setMimeType('image/webp').setURI(''); }
+  }
+  return { ...cores.resumo(primeiro), depois: fim, brilho: brilho ?? Math.round(brilhos.reduce((x, y) => x + y, 0) / brilhos.length * 100) / 100 };
+}
+
 // Brilho por ingrediente: a cor da foto fica intacta (emissiva) e a luz do ambiente entra só como reflexo
-async function envernizar(doc, brilho) {
-  const f = cores.material(brilho);
+// leve: o vídeo já tem o brilho verdadeiro na textura. Verniz forte por cima vira um véu branco e deixa a carne cinza
+async function envernizar(doc, brilho, leve = 1) {
+  const f = cores.material(brilho); f.especular *= leve; f.verniz = Math.max(.001, f.verniz * leve);
   for (const m of doc.getRoot().listMaterials()) {
     const t = m.getBaseColorTexture(); if (!t) continue; const [d, W, H] = await cru(t.getImage(), 512);
     const mapa = doc.createTexture('brilho').setMimeType('image/webp').setImage(await sharp(Buffer.from(cores.mapaBrilho(d, W, H, brilho).buffer), { raw: { width: W, height: H, channels: 4 } }).webp({ quality: 90, alphaQuality: 95 }).toBuffer());
@@ -200,12 +197,13 @@ export async function preparar(bruto, opcoes = {}) {
   let medidas = opcoes.manterTamanho ? posicionar(doc, { giros: opcoes.giros }) : posicionar(doc, opcoes);
   let conserto = null;
   if (opcoes.espelhar) await espelhar(doc, opcoes.espelhar);
-  else if (opcoes.consertar) conserto = await consertar(doc, opcoes);
+  // completa os lados e o topo que o vídeo não mostrou (remendo.mjs)
+  else if (opcoes.consertar) try { conserto = await remendar(doc); } catch (e) { console.error('Remendo:', e); }
   if (opcoes.consertar) { assentar(doc); medidas = posicionar(doc, { largura: opcoes.largura }); }
-  const analise = opcoes.visual?.imagens?.length ? await colorir(doc, opcoes.visual) : null;
-  const folha = opcoes.folha ? await vistas.folha(await vistas.abrir(doc)) : null, tri = await otimizar(doc, opcoes);
+  const analise = opcoes.visual?.imagens?.length ? await (opcoes.consertar !== undefined ? colorirVisto : colorir)(doc, opcoes.visual) : null;
+  const folha = opcoes.folha ? await vistas.folha(await vistas.abrir(doc), opcoes.refs) : null, tri = await otimizar(doc, opcoes);
   let glb = await leitor.writeBinary(doc), iphone = null;
   // O visor do iPhone tem luz própria: ele recebe só a cor, sem o brilho
-  if (analise) { iphone = glb; await envernizar(doc, analise.brilho); glb = await leitor.writeBinary(doc); }
+  if (analise) { iphone = glb; await envernizar(doc, analise.brilho, opcoes.consertar === undefined ? 1 : opcoes.visual.brilho == null ? .2 : .6); glb = await leitor.writeBinary(doc); }
   return { glb, iphone, medidas, triangulos: tri, analise, conserto, folha };
 }
