@@ -30,6 +30,8 @@ create table if not exists public.pratos (
   capa text, modelo text, iphone text, luz text, altura numeric(5,1), cor jsonb, bytes int, versao int not null default 0,
   criado timestamptz not null default now(), atualizado timestamptz not null default now()
 );
+-- conserto automatico do lado que o video nao mostrou
+alter table public.pratos add column if not exists conserto boolean not null default true;
 create index if not exists pratos_restaurante on public.pratos (restaurante, criado desc);
 create index if not exists pratos_trabalho on public.pratos (criado) where estado <> 'pronto' or refazer;
 create index if not exists membros_usuario on public.membros (usuario);
@@ -72,7 +74,7 @@ begin
   if not exists (select 1 from public.membros where restaurante = r and usuario = u) then raise exception 'Restaurante não encontrado.'; end if;
   return jsonb_build_object('creditos', (select creditos from public.restaurantes where id = r), 'pratos', coalesce((select jsonb_agg(jsonb_build_object(
     'id', p.id, 'nome', p.nome, 'preco', p.preco, 'descricao', p.descricao, 'largura', p.largura, 'altura', p.altura, 'substitui', p.substitui, 'estado', p.estado, 'erro', p.erro,
-    'publicado', p.publicado, 'modo', p.modo, 'partes', p.partes, 'tem_foto', p.tem_foto, 'giros', p.giros, 'espelhar', p.espelhar, 'forca', p.forca, 'brilho', p.brilho,
+    'publicado', p.publicado, 'modo', p.modo, 'partes', p.partes, 'tem_foto', p.tem_foto, 'giros', p.giros, 'espelhar', p.espelhar, 'conserto', p.conserto, 'forca', p.forca, 'brilho', p.brilho,
     'refazer', p.refazer, 'capa', p.capa, 'modelo', p.modelo, 'luz', p.luz, 'versao', p.versao) order by p.criado desc) from public.pratos p where p.restaurante = r), '[]'));
 end $$;
 
@@ -101,7 +103,8 @@ begin
     nome = case when d ? 'nome' then d->>'nome' else nome end, preco = case when d ? 'preco' then d->>'preco' else preco end,
     descricao = case when d ? 'descricao' then d->>'descricao' else descricao end, largura = case when d ? 'largura' then (d->>'largura')::numeric else largura end,
     giros = case when d ? 'giros' then d->'giros' else giros end, espelhar = case when d ? 'espelhar' then d->>'espelhar' else espelhar end,
-    forca = case when d ? 'forca' then (d->>'forca')::numeric else forca end, brilho = case when d ? 'brilho' then (d->>'brilho')::numeric else brilho end where id = p;
+    forca = case when d ? 'forca' then (d->>'forca')::numeric else forca end, brilho = case when d ? 'brilho' then (d->>'brilho')::numeric else brilho end,
+    conserto = case when d ? 'conserto' then (d->>'conserto')::boolean else conserto end where id = p;
 end $$;
 
 -- Depois que tudo subiu: gasta 1 credito e entra na fila
@@ -163,7 +166,7 @@ create or replace function public.pode(c text, maximo int, segundos int) returns
 create or replace function public.ao_mudar_prato() returns trigger language plpgsql set search_path = '' as $$
 begin
   new.atualizado := now();
-  if new.modelo is not null and (new.largura, new.giros, new.espelhar, new.forca, new.brilho) is distinct from (old.largura, old.giros, old.espelhar, old.forca, old.brilho) then new.refazer := true; end if;
+  if new.modelo is not null and (new.largura, new.giros, new.espelhar, new.forca, new.brilho, new.conserto) is distinct from (old.largura, old.giros, old.espelhar, old.forca, old.brilho, old.conserto) then new.refazer := true; end if;
   return new;
 end $$;
 create or replace trigger ao_mudar before update on public.pratos for each row execute function public.ao_mudar_prato();

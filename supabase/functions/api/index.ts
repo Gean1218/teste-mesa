@@ -34,6 +34,7 @@ const REGRAS: Record<string, (v: unknown) => unknown> = {
   nome: v => texto(v, 80, 'nome', 1), preco: v => texto(v, 20, 'preço'), descricao: v => texto(v, 300, 'descrição'), largura: v => numero(v, 3, 80, 'A largura (cm)'),
   forca: v => numero(v, 0, 1, 'A força da cor'), brilho: v => v === null ? null : numero(v, 0, 1, 'O brilho'), espelhar: v => { if (v !== null && !['z+', 'z-', 'x+', 'x-'].includes(v as string)) throw new Erro(400, 'Ajuste inválido.'); return v; },
   giros: v => { if (!Array.isArray(v) || v.length > 12 || v.some(g => !Array.isArray(g) || g.length !== 2 || !['x', 'y', 'z'].includes(g[0]) || ![90, 180, 270, -90].includes(g[1]))) throw new Erro(400, 'Giro inválido.'); return v; },
+  conserto: v => { if (typeof v !== 'boolean') throw new Erro(400, 'Ajuste inválido.'); return v; },
 };
 const so = (d: Dados, campos: string[]) => { const r: Dados = {}; for (const c of Object.keys(d)) { if (!campos.includes(c)) throw new Erro(400, `Campo não aceito: ${c.slice(0, 30)}.`); r[c] = REGRAS[c](d[c]); } if (!Object.keys(r).length) throw new Erro(400, 'Nada para mudar.'); return r; };
 async function corpo(req: Request): Promise<Dados> {

@@ -65,9 +65,11 @@ async function acompanhar(p) {
 async function gerar(p) {
   const bruto = await baixar('brutos', `${pasta(p)}/bruto.glb`), imagens = [];
   if (!motor.simulado) { if (p.tem_foto) imagens.push(await baixar('brutos', `${pasta(p)}/foto.jpg`)); else for (let i = 0; i < 4; i++) { try { imagens.push(await baixar('brutos', `${pasta(p)}/ref-${i}.jpg`)); } catch { break; } } }
-  const r = await preparar(bruto, { largura: Number(p.largura) / 100, giros: p.giros, semLuz: true, espelhar: p.espelhar, visual: imagens.length ? { imagens, forca: Number(p.forca), brilho: p.brilho === null ? null : Number(p.brilho) } : null });
+  const r = await preparar(bruto, { largura: Number(p.largura) / 100, giros: p.giros, semLuz: true, espelhar: p.espelhar, consertar: p.conserto, folha: true, visual: imagens.length ? { imagens, forca: Number(p.forca), brilho: p.brilho === null ? null : Number(p.brilho) } : null });
   const v = p.versao + 1, arq = `${pasta(p)}/v${v}.glb`, fone = r.iphone ? `${pasta(p)}/v${v}-iphone.glb` : null, velhos = [p.modelo, p.iphone].filter(Boolean);
   await subir('modelos', arq, r.glb, 'model/gltf-binary', '31536000'); if (fone) await subir('modelos', fone, r.iphone, 'model/gltf-binary', '31536000');
+  if (r.conserto) console.log(p.id, 'lado sem video consertado:', r.conserto.borrado + ' graus');
+  await subir('modelos', `${pasta(p)}/conferencia.jpg`, r.folha, 'image/jpeg', '60');
   await mudar(p, { estado: 'pronto', erro: null, modelo: arq, iphone: fone, luz: r.analise ? 'estudio' : null, cor: r.analise ? { ...r.analise, origem: p.tem_foto || p.modo === 'fotos' ? 'foto' : 'video' } : null, altura: Math.round(r.medidas.altura * 1000) / 10, bytes: r.glb.length, versao: v });
   await tirar('modelos', velhos);
 }
