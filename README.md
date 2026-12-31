@@ -39,7 +39,7 @@ robô do GitHub ──► KIRI Engine (monta o 3D)
 - O login fala direto com o serviço de login do Supabase, que já tem proteção contra tentativa de senha.
 - Vídeo e fotos sobem por um link temporário que a API dá. Ele serve só para aquele arquivo e vence em 2 horas.
 - Banco: `banco/banco.sql`. Endereços públicos: `nuvem.js`.
-- Único segredo no GitHub (Settings → Secrets and variables → Actions): `KIRI_API_KEY`. Nunca no código.
+- Único segredo no GitHub (Settings → Secrets and variables → Actions): `KIRI_API_KEY` ou `KIRI`. Nunca no código.
 - Cada envio gasta 1 crédito do restaurante. Conta nova começa com 0: libere em `restaurantes.creditos` no Supabase.
 - O vídeo e as fotos são apagados depois da montagem. O modelo bruto fica guardado para refazer ajustes.
 - `?r=slug` mostra o cardápio de um restaurante. `?prova=código` abre um prato antes de publicar.
