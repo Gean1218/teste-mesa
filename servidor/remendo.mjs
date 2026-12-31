@@ -169,10 +169,10 @@ export function topo({ partes, min, max }, W = 1024) {
 export function remendarTopo(p, altura) {
   const { W, H, cor, alto, fino } = p, zona = new Uint8Array(W * H), v = []; for (let i = 0; i < zona.length; i++) zona[i] = alto[i] > altura * .62; const dentro = crescer(zona, W, H, -Math.round(W * .02)); let area = 0;
   for (let i = 0; i < zona.length; i++) if (dentro[i]) { area++; if (i % 3 === 0) v.push(fino[i]); } if (area < W * H * .03) return null; v.sort((a, b) => a - b); const corte = v[Math.floor(v.length * .7)] * .33, f = borrar(fino, W, H, Math.round(W / 130));
-  let m = new Uint8Array(W * H); for (let i = 0; i < m.length; i++) m[i] = dentro[i] && f[i] < corte; m = crescer(crescer(crescer(m, W, H, Math.round(W / 100)), W, H, -Math.round(W / 100)), W, H, Math.round(W / 45));
-  const { l, id } = pedacos(m, W, H, false), bons = l.filter(x => x.n > area * .003), n = bons.reduce((t, x) => t + x.n, 0); if (!bons.length || n > area * .45) return null; const peso = new Float32Array(W * H);
+  let m = new Uint8Array(W * H); for (let i = 0; i < m.length; i++) m[i] = dentro[i] && f[i] < corte; m = crescer(crescer(crescer(m, W, H, Math.round(W / 100)), W, H, -Math.round(W / 100)), W, H, Math.round(W / 26));
+  const { l, id } = pedacos(m, W, H, false), bons = l.filter(x => x.n > area * .003), n = bons.reduce((t, x) => t + x.n, 0); if (!bons.length || n > area * .6) return null; const peso = new Float32Array(W * H);
   // cola um pedaço verdadeiro em cima de um trecho (b). falta: tudo que ainda está borrado e não serve de guia
-  const colar = (b, dono, falta, passos, giros) => {
+  const colar = (b, dono, falta, passos, giros, limite) => {
     const pena = Math.round(W * .012), x0 = Math.max(0, b.x0 - pena * 2), x1 = Math.min(W - 1, b.x1 + pena * 2), y0 = Math.max(0, b.y0 - pena * 2), y1 = Math.min(H - 1, b.y1 + pena * 2), w = x1 - x0 + 1, h = y1 - y0 + 1, buraco = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) buraco[y * w + x] = dono((y0 + y) * W + x0 + x);
     // procura o pedaço de cima que combina melhor com a volta do buraco (pode girar)
     const cheio = crescer(buraco, w, h, Math.round(pena * .5)), fora = crescer(cheio, w, h, pena), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, borda = [], miolo = []; for (let y = 0; y < h; y += 3) for (let x = 0; x < w; x += 3) { const i = y * w + x; if (fora[i] && !falta[(y0 + y) * W + x0 + x]) borda.push([x + x0 - cx, y + y0 - cy]); if (fora[i]) miolo.push([x + x0 - cx, y + y0 - cy]); }
@@ -183,7 +183,7 @@ export function remendarTopo(p, altura) {
     if (!melhor || !borda.length) return false;
     const novo = new Float32Array(w * h * 3), s = 4, sw = Math.ceil(w / s), sh = Math.ceil(h / s), fixo = new Uint8Array(sw * sh), dif = [0, 1, 2].map(() => new Float32Array(sw * sh));
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = x + x0 - cx, d = y + y0 - cy; for (let j = 0; j < 3; j++) novo[(y * w + x) * 3 + j] = amostra(cor, W, H, melhor.X + a * melhor.c - d * melhor.s, melhor.Y + a * melhor.s + d * melhor.c, j, 3); }
-    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) { let k = 0; const t = [0, 0, 0]; for (let b2 = 0; b2 < s; b2++) for (let a = 0; a < s; a++) { const xx = x * s + a, yy = y * s + b2; if (xx >= w || yy >= h) continue; const i = yy * w + xx, o = (y0 + yy) * W + x0 + xx; if (falta[o] || !zona[o]) continue; k++; for (let j = 0; j < 3; j++) t[j] += cor[o * 3 + j] - novo[i * 3 + j]; } if (k > 4) { fixo[y * sw + x] = 1; for (let j = 0; j < 3; j++) dif[j][y * sw + x] = t[j] / k; } }
+    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) { let k = 0; const t = [0, 0, 0]; for (let b2 = 0; b2 < s; b2++) for (let a = 0; a < s; a++) { const xx = x * s + a, yy = y * s + b2; if (xx >= w || yy >= h) continue; const i = yy * w + xx, o = (y0 + yy) * W + x0 + xx; if (falta[o] || !zona[o]) continue; k++; for (let j = 0; j < 3; j++) t[j] += cor[o * 3 + j] - novo[i * 3 + j]; } if (k > 4) { fixo[y * sw + x] = 1; for (let j = 0; j < 3; j++) dif[j][y * sw + x] = lim(t[j] / k, -limite, limite); } }
     const suave = dif.map(d => { const b3 = new Float32Array(sw * sh); for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) { if (!fixo[y * sw + x]) continue; let t = 0, k = 0; for (let c = -2; c <= 2; c++) for (let e = -2; e <= 2; e++) { const xx = x + e, yy = y + c; if (xx < 0 || yy < 0 || xx >= sw || yy >= sh || !fixo[yy * sw + xx]) continue; t += d[yy * sw + xx]; k++; } b3[y * sw + x] = t / k; } return espalhar(b3, fixo, sw, sh, 60); });
     const g = new Float32Array(w * h); for (let i = 0; i < g.length; i++) g[i] = fora[i]; const bl = borrar(g, w, h, pena);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, o = (y0 + y) * W + x0 + x, a = cheio[i] ? 1 : fora[i] ? bl[i] ** 1.5 : 0; if (!a || !zona[o] || (falta[o] && !buraco[i])) continue; for (let j = 0; j < 3; j++) cor[o * 3 + j] = cor[o * 3 + j] * (1 - a) + (novo[i * 3 + j] + amostra(suave[j], sw, sh, x / s - .5, y / s - .5, 0, 1)) * a; peso[o] = Math.max(peso[o], a); }
@@ -191,12 +191,12 @@ export function remendarTopo(p, altura) {
   };
   const falta = Uint8Array.from(m); for (let i = 0; i < m.length; i++) if (m[i] && !dentro[i]) falta[i] = m[i] = 0;
   for (const b of bons.slice(0, 6)) {
-    if (colar(b, i => id[i] === b.id && m[i], falta, 8, 12)) { for (let i = 0; i < m.length; i++) if (id[i] === b.id) falta[i] = 0; continue; }
+    if (colar(b, i => id[i] === b.id && m[i], falta, 8, 12, 60)) { for (let i = 0; i < m.length; i++) if (id[i] === b.id) falta[i] = 0; continue; }
     // borrão grande demais para um pedaço só: completa de fora para dentro, em discos
     const R = Math.round(W * .05); for (let vez = 0; vez < 90; vez++) {
       let pr = null; for (let y = b.y0; y <= b.y1; y += 3) for (let x = b.x0; x <= b.x1; x += 3) { const o = y * W + x; if (!falta[o] || id[o] !== b.id) continue; let k = 0, t = 0; for (let g = 0; g < 16; g++) { const X = Math.round(x + R * Math.cos(g * PI / 8)), Y = Math.round(y + R * Math.sin(g * PI / 8)), q = Y * W + X; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; t++; k += !falta[q] && zona[q]; } if (!pr || k > pr.k) pr = { k, x, y }; } if (!pr) break;
       const disco = { x0: Math.max(0, pr.x - R), x1: Math.min(W - 1, pr.x + R), y0: Math.max(0, pr.y - R), y1: Math.min(H - 1, pr.y + R) }, no = i => falta[i] && id[i] === b.id && Math.hypot(i % W - pr.x, (i / W | 0) - pr.y) <= R, lista = []; for (let y = disco.y0; y <= disco.y1; y++) for (let x = disco.x0; x <= disco.x1; x++) if (no(y * W + x)) lista.push(y * W + x);
-      colar(disco, no, falta, Math.max(6, Math.round(W / 110)), 8); for (const i of lista) falta[i] = 0;
+      colar(disco, no, falta, Math.max(6, Math.round(W / 110)), 8, 24); for (const i of lista) falta[i] = 0;
     }
   }
   // o borrão também deixa um bico no topo: refaz a curva seguindo a comida em volta
