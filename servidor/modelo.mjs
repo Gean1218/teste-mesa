@@ -10,7 +10,6 @@ import fs from 'node:fs/promises';
 import * as cores from '../cores.js';
 import { acharComida } from '../recorte.js';
 import * as vistas from './vistas.mjs';
-import { remendar } from './remendo.mjs';
 
 // Até 80 mil triângulos e textura de 4096 px: os ingredientes ficam nítidos de perto.
 // A malha sai comprimida com Meshopt e as texturas em WebP. O app abre esse formato
@@ -93,17 +92,6 @@ export async function espelhar(doc, lado) {
     for (let t = 0; t < tri.length; t += 3) { J[tri.length + t] = tri[t] + n; J[tri.length + t + 1] = tri[t + 2] + n; J[tri.length + t + 2] = tri[t + 1] + n; }
     ind.setArray(J);
   }
-}
-
-// O recorte arredonda o fundo e a comida parece flutuar. Corta esse biquinho para ela assentar na mesa
-export function assentar(doc) {
-  const prims = doc.getRoot().listNodes().filter(no => no.getMesh()).flatMap(no => { const m = no.getWorldMatrix(); return no.getMesh().listPrimitives().map(p => ({ a: p.getAttribute('POSITION'), m })); }), v = [], pts = [];
-  for (const { a, m } of prims) for (let i = 0; i < a.getCount(); i++) { a.getElement(i, v); pts.push([0, 1, 2].map(k => m[k] * v[0] + m[4 + k] * v[1] + m[8 + k] * v[2] + m[12 + k])); }
-  let y0 = 1e9, y1 = -1e9; for (const p of pts) { if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; } const h = y1 - y0;
-  const larg = y => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const p of pts) if (p[1] <= y) { if (p[0] < a) a = p[0]; if (p[0] > b) b = p[0]; if (p[2] < c) c = p[2]; if (p[2] > d) d = p[2]; } return b < a ? 0 : Math.min(b - a, d - c); }, total = larg(y1); let corte = 0;
-  while (corte < .1 && larg(y0 + h * (corte + .005)) < total * .6) corte += .01; if (!corte) return 0;
-  const yc = y0 + h * corte; let i = 0; for (const { a, m } of prims) for (let k = 0; k < a.getCount(); k++) { const p = pts[i++]; if (p[1] >= yc) continue; a.getElement(k, v); const dy = yc - p[1], s2 = m[4] ** 2 + m[5] ** 2 + m[6] ** 2; const q = [m[1], m[5], m[9]]; for (let j = 0; j < 3; j++) v[j] += q[j] * dy / s2; a.setElement(k, v); }
-  return corte;
 }
 
 // semLuz: o escaneamento já traz a luz real "pintada" na textura. Sem isso o visor ilumina
@@ -194,16 +182,12 @@ async function envernizar(doc, brilho, leve = 1) {
 // Lê o GLB bruto, posiciona, otimiza e devolve o GLB pronto
 export async function preparar(bruto, opcoes = {}) {
   const leitor = await io(), doc = await leitor.readBinary(bruto);
-  let medidas = opcoes.manterTamanho ? posicionar(doc, { giros: opcoes.giros }) : posicionar(doc, opcoes);
-  let conserto = null;
+  const medidas = opcoes.manterTamanho ? posicionar(doc, { giros: opcoes.giros }) : posicionar(doc, opcoes);
   if (opcoes.espelhar) await espelhar(doc, opcoes.espelhar);
-  // completa os lados e o topo que o vídeo não mostrou (remendo.mjs)
-  else if (opcoes.consertar) try { conserto = await remendar(doc); } catch (e) { console.error('Remendo:', e); }
-  if (opcoes.consertar) { assentar(doc); medidas = posicionar(doc, { largura: opcoes.largura }); }
-  const analise = opcoes.visual?.imagens?.length ? await (opcoes.consertar !== undefined ? colorirVisto : colorir)(doc, opcoes.visual) : null;
+  const analise = opcoes.visual?.imagens?.length ? await (opcoes.visto ? colorirVisto : colorir)(doc, opcoes.visual) : null;
   const folha = opcoes.folha ? await vistas.folha(await vistas.abrir(doc), opcoes.refs) : null, tri = await otimizar(doc, opcoes);
   let glb = await leitor.writeBinary(doc), iphone = null;
   // O visor do iPhone tem luz própria: ele recebe só a cor, sem o brilho
-  if (analise) { iphone = glb; await envernizar(doc, analise.brilho, opcoes.consertar === undefined ? 1 : opcoes.visual.brilho == null ? .2 : .6); glb = await leitor.writeBinary(doc); }
-  return { glb, iphone, medidas, triangulos: tri, analise, conserto, folha };
+  if (analise) { iphone = glb; await envernizar(doc, analise.brilho, !opcoes.visto ? 1 : opcoes.visual.brilho == null ? .2 : .6); glb = await leitor.writeBinary(doc); }
+  return { glb, iphone, medidas, triangulos: tri, analise, folha };
 }

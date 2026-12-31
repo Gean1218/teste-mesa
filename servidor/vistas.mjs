@@ -31,8 +31,8 @@ export function foto({ partes, min, max }, volta, alto, L) {
       for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
         const u = ((x1 - x) * (y2 - y) - (x2 - x) * (y1 - y)) / ar, v = ((x2 - x) * (y0 - y) - (x0 - x) * (y2 - y)) / ar, w = 1 - u - v; if (u < -1e-4 || v < -1e-4 || w < -1e-4) continue;
         const q = u * S[A * 3 + 2] + v * S[B * 3 + 2] + w * S[C * 3 + 2], o = y * L + x; if (q <= z[o]) continue; z[o] = q; cheio[o] = 1;
-        const s = u * U[A * 2] + v * U[B * 2] + w * U[C * 2], r = u * U[A * 2 + 1] + v * U[B * 2 + 1] + w * U[C * 2 + 1], j = (Math.min(t.h - 1, Math.max(0, (r - Math.floor(r)) * t.h | 0)) * t.w + Math.min(t.w - 1, Math.max(0, (s - Math.floor(s)) * t.w | 0))) * 3;
-        px[o * 3] = t.d[j]; px[o * 3 + 1] = t.d[j + 1]; px[o * 3 + 2] = t.d[j + 2];
+        const s = u * U[A * 2] + v * U[B * 2] + w * U[C * 2], r = u * U[A * 2 + 1] + v * U[B * 2 + 1] + w * U[C * 2 + 1], sx = Math.max(0, Math.min(t.w - 1.001, (s - Math.floor(s)) * t.w - .5)), sy = Math.max(0, Math.min(t.h - 1.001, (r - Math.floor(r)) * t.h - .5)), a = sx | 0, b2 = sy | 0, f = sx - a, g = sy - b2, j = (b2 * t.w + a) * 3, l = t.w * 3;
+        for (let k2 = 0; k2 < 3; k2++) px[o * 3 + k2] = (t.d[j + k2] * (1 - f) + t.d[j + 3 + k2] * f) * (1 - g) + (t.d[j + l + k2] * (1 - f) + t.d[j + l + 3 + k2] * f) * g;
       }
     }
   }
@@ -40,7 +40,7 @@ export function foto({ partes, min, max }, volta, alto, L) {
 }
 
 // Folha de conferência: 8 lados, de cima, e as imagens de referência do restaurante para comparar a cor
-export const folha = async (m, refs = [], L = 420) => {
+export const folha = async (m, refs = [], L = 640) => {
   const v = [...Array.from({ length: 8 }, (_, i) => foto(m, i * 45, 14, L)), foto(m, 0, 88, L), foto(m, 200, 50, L)].map((f, i) => ({ input: Buffer.from(f.px), raw: { width: L, height: L, channels: 3 }, left: (i % 4) * L, top: (i >> 2) * L }));
   for (const [i, r] of refs.slice(0, 2).entries()) v.push({ input: await sharp(r).rotate().resize(L, L, { fit: 'cover' }).toBuffer(), left: (2 + i) * L, top: 2 * L });
   return sharp({ create: { width: L * 4, height: L * 3, channels: 3, background: '#ebebeb' } }).composite(v).jpeg({ quality: 88 }).toBuffer();

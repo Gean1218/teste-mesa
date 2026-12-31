@@ -3,11 +3,14 @@ on:
   schedule:
     - cron: '3-59/10 * * * *' # olha a cada 10 minutos se chegou prato novo
   workflow_dispatch:
+    inputs: # ensaio: roda o codigo de outro ramo num prato e so gera fotos de conferencia. Nao muda o prato nem o cardapio
+      ensaio: { description: 'Ramo do ensaio (vazio = montagem normal)', required: false, default: '' }
+      prato: { description: 'restaurante/prato do ensaio', required: false, default: '' }
 permissions:
   contents: read
   id-token: write # cracha temporario do GitHub: e com ele que a API reconhece este robo. Nao da acesso a escrever em nada
 concurrency:
-  group: montar
+  group: ${{ inputs.ensaio && 'ensaio' || 'montar' }}
   cancel-in-progress: false
 jobs:
   montar:
@@ -18,12 +21,17 @@ jobs:
     steps:
       - name: Tem algo para fazer?
         id: ver
+        env:
+          ENSAIO: ${{ inputs.ensaio }}
         run: |
+          if [ -n "$ENSAIO" ]; then echo "sim=1" >> "$GITHUB_OUTPUT"; exit 0; fi
           t=$(curl -sSf --retry 3 "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=cardapio-3d" -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" | jq -r .value); echo "::add-mask::$t"
           n=$(curl -sSf --retry 3 "$API_URL/montador/fila" -H "Authorization: Bearer $t" | jq '(.pratos | length) + .lixo')
           if [ "$n" != "0" ]; then echo "sim=1" >> "$GITHUB_OUTPUT"; echo "Tem trabalho."; else echo "API respondeu. Nada na fila."; fi
       - if: steps.ver.outputs.sim
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ensaio || github.ref }}
       - if: steps.ver.outputs.sim
         uses: actions/setup-node@v4
         with:
@@ -32,7 +40,11 @@ jobs:
           cache-dependency-path: servidor/package-lock.json
       - if: steps.ver.outputs.sim
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && cd servidor && npm ci --no-audit --no-fund
-      - if: steps.ver.outputs.sim
+      - if: inputs.ensaio
+        env:
+          PRATO: ${{ inputs.prato }}
+        run: node servidor/ensaio.mjs
+      - if: steps.ver.outputs.sim && !inputs.ensaio
         env:
           KIRI_API_KEY: ${{ secrets.KIRI_API_KEY || secrets.KIRI }}
         run: node servidor/nuvem.mjs

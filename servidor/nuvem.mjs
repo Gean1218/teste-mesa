@@ -32,6 +32,8 @@ async function novo(p) {
     if (p.tem_foto) await subir('brutos', `${pasta(p)}/foto.jpg`, await sharp(await baixar('videos', `${pasta(p)}/foto`)).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 92 }).toBuffer().catch(() => { throw new Recusado('Não consegui abrir a foto. Use JPG, PNG ou WebP.'); }), 'image/jpeg');
     const capa = path.join(tmp, 'capa.jpg'); await video.capa(original, capa, m.segundos); await subir('modelos', `${pasta(p)}/capa.jpg`, await fsp.readFile(capa), 'image/jpeg'); await mudar(p, { capa: `${pasta(p)}/capa.jpg` });
     await video.ajustar(original, pronto, m, motor.LIMITES);
+    // o video (ja em 1080p) fica guardado: da para analisar e montar de novo sem pedir outro envio
+    const guardar = await fsp.readFile(pronto); if (guardar.length < 48e6) await subir('brutos', `${pasta(p)}/video`, guardar, 'video/mp4').catch(e => console.error('Video nao guardado:', e.message));
     const tarefa = await motor.enviar(pronto); await mudar(p, { estado: 'montando', tarefa, enviado: new Date().toISOString() });
   } catch (e) {
     console.error(p.id, e); await falhar(p, e instanceof Recusado || /KIRI/.test(e.message) ? e.message : 'Algo deu errado na montagem. Tente de novo.');
@@ -66,10 +68,10 @@ async function gerar(p) {
   const bruto = await baixar('brutos', `${pasta(p)}/bruto.glb`), imagens = [];
   if (!motor.simulado) { if (p.tem_foto) imagens.push(await baixar('brutos', `${pasta(p)}/foto.jpg`)); else for (let i = 0; i < 4; i++) { try { imagens.push(await baixar('brutos', `${pasta(p)}/ref-${i}.jpg`)); } catch { break; } } }
   const refs = [...imagens.slice(0, 1)]; if (p.tem_foto) await baixar('brutos', `${pasta(p)}/ref-0.jpg`).then(x => refs.push(x), () => {});
-  const r = await preparar(bruto, { largura: Number(p.largura) / 100, giros: p.giros, semLuz: true, espelhar: p.espelhar, consertar: p.conserto, folha: true, refs, visual: imagens.length ? { imagens, forca: Number(p.forca), brilho: p.brilho === null ? null : Number(p.brilho) } : null });
+  const r = await preparar(bruto, { largura: Number(p.largura) / 100, giros: p.giros, semLuz: true, espelhar: p.espelhar, visto: true, folha: true, refs, visual: imagens.length ? { imagens, forca: Number(p.forca), brilho: p.brilho === null ? null : Number(p.brilho) } : null });
   const v = p.versao + 1, arq = `${pasta(p)}/v${v}.glb`, fone = r.iphone ? `${pasta(p)}/v${v}-iphone.glb` : null, velhos = [p.modelo, p.iphone].filter(Boolean);
   await subir('modelos', arq, r.glb, 'model/gltf-binary', '31536000'); if (fone) await subir('modelos', fone, r.iphone, 'model/gltf-binary', '31536000');
-  console.log(p.id, 'completado:', JSON.stringify(r.conserto), 'cor:', JSON.stringify(r.analise), 'tamanho:', JSON.stringify(r.medidas));
+  console.log(p.id, 'cor:', JSON.stringify(r.analise), 'tamanho:', JSON.stringify(r.medidas));
   await subir('modelos', `${pasta(p)}/conferencia.jpg`, r.folha, 'image/jpeg', '60');
   await mudar(p, { estado: 'pronto', erro: null, modelo: arq, iphone: fone, luz: r.analise ? 'estudio' : null, cor: r.analise ? { ...r.analise, origem: p.tem_foto || p.modo === 'fotos' ? 'foto' : 'video' } : null, altura: Math.round(r.medidas.altura * 1000) / 10, bytes: r.glb.length, versao: v });
   await tirar('modelos', velhos);
